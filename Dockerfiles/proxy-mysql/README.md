@@ -53,6 +53,8 @@ Where `some-zabbix-proxy-mysql` is the name you want to assign to your container
 > Additionally fping executing in non-root environments can require sysctl modification:
 > `net.ipv4.ping_group_range=0 1995`
 > where 1995 is `zabbix` GID.
+> With `no-new-privileges` enabled, `--cap-add=net_raw` has no effect on fping. In this mode fping 5.1 in Ubuntu-based images loses all replies;
+> set `ZBX_SOURCEIP=0.0.0.0` or use Alpine-based images.
 
 ## Connects from Zabbix server (Passive proxy)
 
