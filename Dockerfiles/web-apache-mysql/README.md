@@ -136,7 +136,7 @@ TLS material can be supplied using the matching `_SSL_CA`, `_SSL_CERT` and `_SSL
 
 ### `PHP_TZ`
 
-The variable is timezone in PHP format. Full list of supported timezones are available on [`php.net`](http://php.net/manual/en/timezones.php). By default, value is 'Europe/Riga' and system timezone since Zabbix 5.2.0.
+The variable is timezone in PHP format. Full list of supported timezones are available on [`php.net`](http://php.net/manual/en/timezones.php). By default, value is 'Europe/Riga'.
 
 ### `ZBX_SERVER_NAME`
 
@@ -144,7 +144,7 @@ The variable is visible Zabbix installation name in right or left top corner of 
 
 ### `ZBX_DB_DOUBLE_IEEE754`
 
-Use IEEE754 compatible value range for 64-bit Numeric (float) history values. Available since 5.0.0. Enabled by default.
+Use IEEE754 compatible value range for 64-bit Numeric (float) history values. Enabled by default.
 
 ### `ENABLE_WEB_ACCESS_LOG`
 
@@ -196,27 +196,27 @@ Information message about maintenance period for Zabbix web-interface.
 
 ### `ZBX_DB_ENCRYPTION`
 
-The variable allows to activate encryption for connections to Zabbix database. Even if no other environment variables are specified, connections will be TLS-encrypted if `ZBX_DB_ENCRYPTION=true` specified. Available since 5.0.0. Disabled by default.
+The variable allows to activate encryption for connections to Zabbix database. Even if no other environment variables are specified, connections will be TLS-encrypted if `ZBX_DB_ENCRYPTION=true` specified. Disabled by default.
 
 ### `ZBX_DBTLSCAFILE`, `ZBX_DBTLSCA`
 
-`ZBX_DBTLSCAFILE` specifies a TLS certificate authority file. A relative path is resolved against `/run/secrets`. Available since 5.0.0. Alternatively, `ZBX_DBTLSCA` provides the CA certificate content directly.
+`ZBX_DBTLSCAFILE` specifies a TLS certificate authority file. A relative path is resolved against `/run/secrets`. Alternatively, `ZBX_DBTLSCA` provides the CA certificate content directly.
 
 ### `ZBX_DBTLSCERTFILE`, `ZBX_DBTLSCERT`
 
-`ZBX_DBTLSCERTFILE` specifies a TLS certificate file. A relative path is resolved against `/run/secrets`. Available since 5.0.0. Alternatively, `ZBX_DBTLSCERT` provides the certificate content directly.
+`ZBX_DBTLSCERTFILE` specifies a TLS certificate file. A relative path is resolved against `/run/secrets`. Alternatively, `ZBX_DBTLSCERT` provides the certificate content directly.
 
 ### `ZBX_DBTLSKEYFILE`, `ZBX_DBTLSKEY`
 
-`ZBX_DBTLSKEYFILE` specifies a TLS key file. A relative path is resolved against `/run/secrets`. Available since 5.0.0. Alternatively, `ZBX_DBTLSKEY` provides the key content directly.
+`ZBX_DBTLSKEYFILE` specifies a TLS key file. A relative path is resolved against `/run/secrets`. Alternatively, `ZBX_DBTLSKEY` provides the key content directly.
 
 ### `ZBX_DB_VERIFY_HOST`
 
-The variable controls database hostname verification. Enabled by default; set ZBX_DB_VERIFY_HOST=false to disable it. Available since 5.0.0.
+The variable controls database hostname verification. Enabled by default; set ZBX_DB_VERIFY_HOST=false to disable it.
 
 ### `ZBX_DBTLSCIPHER`
 
-The variable allows to specify a custom list of valid ciphers. The format of the cipher list must conform to the OpenSSL standard. Available since 5.0.0.
+The variable allows to specify a custom list of valid ciphers. The format of the cipher list must conform to the OpenSSL standard.
 
 ### `ZBX_SSO_SP_KEYFILE`, `ZBX_SSO_SP_KEY`
 
@@ -232,7 +232,7 @@ The variable allows to specify a custom list of valid ciphers. The format of the
 
 ## `ZBX_SSO_SETTINGS`
 
-The variable allows to specify custom SSO settings in JSON format. Available since 5.0.0.
+The variable allows to specify custom SSO settings in JSON format.
 
 Example of YAML Mapping to Sequences
 
@@ -253,22 +253,22 @@ The variable allows to disable user HTTP authentication.
 Additionally the image allows to specify many other environment variables listed below:
 
 ```
-ZBX_VAULT=HashiCorp # Allowed values: HashiCorp, CyberArk. Required when Vault is used. Available since 6.2.0
-ZBX_VAULTDBPATH= # Available since 5.2.0
-ZBX_VAULTURL=https://127.0.0.1:8200 # Available since 5.2.0
-VAULT_TOKEN= # Available since 5.2.0
+ZBX_VAULT=HashiCorp # Allowed values: HashiCorp, CyberArk. Required when Vault is used.
+ZBX_VAULTDBPATH=
+ZBX_VAULTURL=https://127.0.0.1:8200
+VAULT_TOKEN=
 VAULT_TOKEN_FILE= # Available since 8.0.0
 ZBX_VAULTAPPROLEID= # Available since 8.0.0
 ZBX_VAULTAPPROLEID_FILE= # Available since 8.0.0
 ZBX_VAULTAPPSECRETID= # Available since 8.0.0
 ZBX_VAULTAPPSECRETID_FILE= # Available since 8.0.0
-ZBX_VAULTPREFIX= # Available since 7.0.0
+ZBX_VAULTPREFIX=
 ZBX_VAULT_SSL_VERIFY=true
-ZBX_VAULTTLSCERTFILE= # Available since 6.2.0
+ZBX_VAULTTLSCERTFILE=
 ZBX_VAULTTLSCERT=
-ZBX_VAULTTLSKEYFILE= # Available since 6.2.0
+ZBX_VAULTTLSKEYFILE=
 ZBX_VAULTTLSKEY=
-ZBX_VAULTCACHE=false # Available since 6.2.0
+ZBX_VAULTCACHE=false
 
 ZBX_HISTORYPROVIDER_<N>={"provider":"clickhouse","url":"http://clickhouse:8123","db":"zabbix","types":["uint","dbl","str","log","text","json"]}
 ZBX_HISTORYPROVIDER_<N>_USERNAME=
@@ -304,15 +304,15 @@ ZBX_SSO_SP_CERT= # Available since 8.0.0
 ZBX_SSO_IDP_CERTFILE= # Available since 8.0.0
 ZBX_SSO_IDP_CERT= # Available since 8.0.0
 
-ZBX_SERVER_TLS_ACTIVE=false # Available since 7.4.0
-ZBX_SERVER_TLS_CAFILE= # Available since 7.4.0
-ZBX_SERVER_TLS_CA= # Available since 7.4.0
-ZBX_SERVER_TLS_KEYFILE= # Available since 7.4.0
-ZBX_SERVER_TLS_KEY= # Available since 7.4.0
-ZBX_SERVER_TLS_CERTFILE= # Available since 7.4.0
-ZBX_SERVER_TLS_CERT= # Available since 7.4.0
-ZBX_SERVER_TLS_CERT_ISSUER= # Available since 7.4.0
-ZBX_SERVER_TLS_CERT_SUBJECT= # Available since 7.4.0
+ZBX_SERVER_TLS_ACTIVE=false
+ZBX_SERVER_TLS_CAFILE=
+ZBX_SERVER_TLS_CA=
+ZBX_SERVER_TLS_KEYFILE=
+ZBX_SERVER_TLS_KEY=
+ZBX_SERVER_TLS_CERTFILE=
+ZBX_SERVER_TLS_CERT=
+ZBX_SERVER_TLS_CERT_ISSUER=
+ZBX_SERVER_TLS_CERT_SUBJECT=
 
 Allowed PHP-FPM configuration options:
 PHP_FPM_PM=dynamic

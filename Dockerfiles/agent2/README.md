@@ -146,16 +146,16 @@ The variable is used to specify timeout for processing checks. By default, value
 Additionally the image allows to specify many other environment variables listed below:
 
 ```
-ZBX_ENABLEPERSISTENTBUFFER=false # Available since 5.0.0
-ZBX_PERSISTENTBUFFERPERIOD=1h # Available since 5.0.0
+ZBX_ENABLEPERSISTENTBUFFER=false
+ZBX_PERSISTENTBUFFERPERIOD=1h
 ZBX_PERSISTENTBUFFERFILE=
 ZBX_ENABLESTATUSPORT=false
 ZBX_SOURCEIP=
-ZBX_HEARTBEAT_FREQUENCY=60 # Available since 6.2.0
+ZBX_HEARTBEAT_FREQUENCY=60
 ZBX_LOGREMOTECOMMANDS=0
-ZBX_FORCEACTIVECHECKSONSTART=0 # Available since 6.0.2
-ZBX_HOSTINTERFACE= # Available since 4.4.0
-ZBX_HOSTINTERFACEITEM= # Available since 4.4.0
+ZBX_FORCEACTIVECHECKSONSTART=0
+ZBX_HOSTINTERFACE=
+ZBX_HOSTINTERFACEITEM=
 ZBX_HOSTNAMEITEM=system.hostname
 ZBX_METADATA=
 ZBX_METADATAITEM=
@@ -222,7 +222,7 @@ The volume is used to store TLS related files. These file names are specified us
 
 ### ``/var/lib/zabbix/buffer``
 
-The volume is used to store the file, where Zabbix Agent2 should keep SQLite database. To enable the feature specify ``ZBX_ENABLEPERSISTENTBUFFER=true``. Available since 5.0.0.
+The volume is used to store the file, where Zabbix Agent2 should keep SQLite database. To enable the feature specify ``ZBX_ENABLEPERSISTENTBUFFER=true``.
 
 # User Feedback
 
