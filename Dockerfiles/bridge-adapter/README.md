@@ -55,7 +55,7 @@ Accept the EULA using a persistent data volume:
 
 ```console
 $ docker run --rm --network none --read-only \
-    --tmpfs /run/zabbix/secrets_internal:mode=770,uid=1997,gid=0 \
+    --tmpfs /run/zabbix/secrets_internal \
     --env-file bridge-adapter.env \
     --volume zabbix-bridge-adapter-data:/var/lib/zabbix/bridge-adapter \
     zabbix/zabbix-bridge-adapter:tag accept-license
@@ -71,7 +71,7 @@ Start a Zabbix Bridge Adapter container using the same environment file and data
 $ docker run --name some-zabbix-bridge-adapter \
     --network zabbix-backend \
     --read-only --tmpfs /tmp \
-    --tmpfs /run/zabbix/secrets_internal:mode=770,uid=1997,gid=0 \
+    --tmpfs /run/zabbix/secrets_internal \
     --env-file bridge-adapter.env \
     --volume zabbix-bridge-adapter-data:/var/lib/zabbix/bridge-adapter \
     -d zabbix/zabbix-bridge-adapter:tag
