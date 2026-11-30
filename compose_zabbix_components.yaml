@@ -32,7 +32,7 @@ services:
    - snmptraps:/var/lib/zabbix/snmptraps:ro
   tmpfs:
    - /tmp
-   - /run/zabbix/secrets_internal:mode=770,uid=1997,gid=0
+   - /run/zabbix/secrets_internal
   ulimits:
    nproc: 65535
    nofile:
@@ -93,7 +93,7 @@ services:
 #   - ${DATA_DIRECTORY}/var/lib/zabbix/ssl/ssl_ca:/var/lib/zabbix/ssl/ssl_ca:ro
   tmpfs:
    - /tmp
-   - /run/zabbix/secrets_internal:mode=770,uid=1997,gid=0
+   - /run/zabbix/secrets_internal
   networks:
    database:
   command: init_db_history_providers
@@ -122,7 +122,7 @@ services:
 #   - ${DATA_DIRECTORY}/var/lib/zabbix/ssl/ssl_ca:/var/lib/zabbix/ssl/ssl_ca:ro
   tmpfs:
    - /tmp
-   - /run/zabbix/secrets_internal:mode=770,uid=1997,gid=0
+   - /run/zabbix/secrets_internal
   networks:
    database:
   command: init_db_telemetry
@@ -181,7 +181,7 @@ services:
   command: init_db_only
   tmpfs:
    - /tmp
-   - /run/zabbix/secrets_internal:mode=770,uid=1997,gid=0
+   - /run/zabbix/secrets_internal
   env_file:
    - path: ${ENV_VARS_DIRECTORY}/.env_db_mysql
      required: true
@@ -226,7 +226,7 @@ services:
   command: init_db_only
   tmpfs:
    - /tmp
-   - /run/zabbix/secrets_internal:mode=770,uid=1997,gid=0
+   - /run/zabbix/secrets_internal
   env_file:
    - path: ${ENV_VARS_DIRECTORY}/.env_db_pgsql
      required: true
@@ -314,7 +314,7 @@ services:
    - snmptraps:/var/lib/zabbix/snmptraps:ro
   tmpfs:
    - /tmp
-   - /run/zabbix/secrets_internal:mode=770,uid=1997,gid=0
+   - /run/zabbix/secrets_internal
   ulimits:
    nproc: 65535
    nofile:
@@ -397,7 +397,7 @@ services:
   command: init_db_only
   tmpfs:
    - /tmp
-   - /run/zabbix/secrets_internal:mode=770,uid=1997,gid=0
+   - /run/zabbix/secrets_internal
   env_file:
    - path: ${ENV_VARS_DIRECTORY}/.env_db_mysql_proxy
      required: true
@@ -496,7 +496,7 @@ services:
 #   - ${DATA_DIRECTORY}/var/lib/zabbix/ssl/ssl_ca:/var/lib/zabbix/ssl/ssl_ca:ro
   tmpfs:
    - /tmp
-   - /run/zabbix/secrets_internal:mode=770,uid=1997,gid=0
+   - /run/zabbix/secrets_internal
    - /var/lib/php/session:mode=1777
   deploy:
    resources:
@@ -605,7 +605,7 @@ services:
 #   - ${DATA_DIRECTORY}/var/lib/zabbix/ssl/ssl_ca:/var/lib/zabbix/ssl/ssl_ca:ro
   tmpfs:
    - /tmp
-   - /run/zabbix/secrets_internal:mode=770,uid=1997,gid=0
+   - /run/zabbix/secrets_internal
    - /var/lib/php/session:mode=1777
   deploy:
    resources:
@@ -710,7 +710,7 @@ services:
    - ${DATA_DIRECTORY}/var/lib/zabbix/user_scripts:/var/lib/zabbix/user_scripts:ro
   tmpfs:
    - /tmp
-   - /run/zabbix/secrets_internal:mode=770,uid=1997,gid=0
+   - /run/zabbix/secrets_internal
   deploy:
    resources:
     limits:
@@ -766,7 +766,7 @@ services:
    - ${DATA_DIRECTORY}/var/lib/zabbix/user_scripts:/var/lib/zabbix/user_scripts:ro
   tmpfs:
    - /tmp
-   - /run/zabbix/secrets_internal:mode=770,uid=1997,gid=0
+   - /run/zabbix/secrets_internal
   deploy:
    resources:
     limits:
@@ -891,7 +891,7 @@ services:
 # Deprecated secret locations. Uncomment temporarily while migrating.
 #   - ${DATA_DIRECTORY}/var/lib/zabbix/enc:/var/lib/zabbix/enc:ro
   tmpfs:
-   - /run/zabbix/secrets_internal:mode=770,uid=1997,gid=0
+   - /run/zabbix/secrets_internal
    - /tmp
   security_opt:
    - seccomp:${ENV_VARS_DIRECTORY}/chrome_dp.json
@@ -937,7 +937,7 @@ services:
 #   - ${DATA_DIRECTORY}/var/lib/zabbix/enc:/var/lib/zabbix/enc:ro
   tmpfs:
    - /tmp
-   - /run/zabbix/secrets_internal:mode=770,uid=1997,gid=0
+   - /run/zabbix/secrets_internal
   deploy:
    resources:
     limits:
@@ -978,7 +978,7 @@ services:
    - ${DATA_DIRECTORY}/var/lib/zabbix/bridge-adapter:/var/lib/zabbix/bridge-adapter:rw
    - ${DATA_DIRECTORY}/run/zabbix/secrets/tls:/run/zabbix/secrets/tls:ro
   tmpfs:
-   - /run/zabbix/secrets_internal:mode=770,uid=1997,gid=0
+   - /run/zabbix/secrets_internal
   env_file:
    - path: ${ENV_VARS_DIRECTORY}/.env_bridge_adapter
      required: true
@@ -1003,7 +1003,7 @@ services:
    - ${DATA_DIRECTORY}/run/zabbix/secrets/tls:/run/zabbix/secrets/tls:ro
   tmpfs:
    - /tmp
-   - /run/zabbix/secrets_internal:mode=770,uid=1997,gid=0
+   - /run/zabbix/secrets_internal
   env_file:
    - path: ${ENV_VARS_DIRECTORY}/.env_bridge_adapter
      required: true

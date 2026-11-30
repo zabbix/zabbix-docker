@@ -29,7 +29,7 @@ ZBX_ZABBIXAPITLSCONNECT=disabled
 <p>For an HTTPS API URL, configure the TLS variables described below. Configure <code>ZBX_ALLOWEDAPIMETHODS_&lt;N&gt;</code> in the same file to allow the API methods required by the mobile application.</p>
 <p>Accept the EULA using a persistent data volume:</p>
 <pre><code class="lang-console">$ podman run --rm --network none --read-only \
-    --tmpfs /run/zabbix/secrets_internal:mode=770,uid=1997,gid=0 \
+    --tmpfs /run/zabbix/secrets_internal \
     --env-file bridge-adapter.env \
     --volume zabbix-bridge-adapter-data:/var/lib/zabbix/bridge-adapter \
     zabbix/zabbix-bridge-adapter-trunk:tag accept-license
@@ -41,7 +41,7 @@ ZBX_ZABBIXAPITLSCONNECT=disabled
 <pre><code class="lang-console">$ podman run --name some-zabbix-bridge-adapter \
     --network zabbix-backend \
     --read-only --tmpfs /tmp \
-    --tmpfs /run/zabbix/secrets_internal:mode=770,uid=1997,gid=0 \
+    --tmpfs /run/zabbix/secrets_internal \
     --env-file bridge-adapter.env \
     --volume zabbix-bridge-adapter-data:/var/lib/zabbix/bridge-adapter \
     -d zabbix/zabbix-bridge-adapter-trunk:tag
