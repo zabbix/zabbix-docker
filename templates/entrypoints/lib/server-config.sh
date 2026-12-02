@@ -2,6 +2,7 @@
 
 source "${ENTRYPOINT_LIBS}/bootstrap.sh"
 source "${ENTRYPOINT_LIBS}/openssl.sh"
+source "${ENTRYPOINT_LIBS}/vault.sh"
 
 # Internal directory for TLS related files, used when TLS*File specified as plain text values
 readonly ZABBIX_INTERNAL_ENC_DIR="${ZABBIX_USER_HOME_DIR}/enc_internal"
@@ -9,6 +10,8 @@ readonly ZABBIX_INTERNAL_ENC_DIR="${ZABBIX_USER_HOME_DIR}/enc_internal"
 readonly ZABBIX_SSL_CA_DIR="${ZABBIX_USER_HOME_DIR}/ssl/ssl_ca"
 
 server_config() {
+    resolve_vault_token
+
     if [ -z "${ZBX_EXPORTFILESIZE:-}" ]; then
         unset ZBX_EXPORTDIR
     fi
