@@ -5,5 +5,14 @@
         "licenses": ["AGPL-3.0-only"],
         "purl": "pkg:generic/zabbix/zabbix-web-service@{version}",
         "cpe": "cpe:2.3:a:zabbix:zabbix:{version}:*:*:*:*:*:*:*"
-    }
+    },
+    "vendored": [
+        {
+            "name": "noto-cjk",
+            "type": "file",
+            "purl": "pkg:github/notofonts/noto-cjk",
+            "licenses": ["OFL-1.1"],
+            "file": "ui/assets/fonts/NotoSansCJKjp-Regular.otf"
+        }
+    ]
 }
