@@ -1,5 +1,18 @@
 # shellcheck shell=bash
 
+# Zabbix reads the HashiCorp Vault token only from VAULT_TOKEN, so resolve a token
+# given as VAULT_TOKEN_FILE. It is needed for secret macros as well, not only for
+# database credentials from ZBX_VAULTDBPATH.
+resolve_vault_token() {
+    local token_file="${VAULT_TOKEN_FILE:-}"
+
+    [ "${ZBX_VAULT:-}" = "HashiCorp" ] || return 0
+    [ -n "$token_file" ] || return 0
+
+    file_env VAULT_TOKEN
+    [ -n "${VAULT_TOKEN}" ] || error "**** Vault token file \"${token_file}\" is empty"
+}
+
 get_vault_secrets() {
     local wait_timeout=5
     local vaultdata errors
