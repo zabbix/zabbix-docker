@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.6
-ARG OS_BASE_IMAGE=alpine:3.24
+ARG OS_BASE_IMAGE=alpine:3.25
 ARG MAJOR_VERSION=8.2
 ARG ZBX_VERSION=${MAJOR_VERSION}
 ARG BUILD_BASE_IMAGE=zabbix-build-common:alpine-${ZBX_VERSION}
