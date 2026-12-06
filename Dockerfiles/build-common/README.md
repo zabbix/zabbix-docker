@@ -14,7 +14,7 @@ Zabbix common build base image contains compiled Zabbix components that do not d
 
 # Zabbix common build base images
 
-The Linux images are based on Alpine Linux v3.24, Ubuntu 26.04 (resolute), CentOS Stream 10, Oracle Linux 10 and Red Hat Enterprise Linux 9. The available versions of the image are:
+The Linux images are based on Alpine Linux v3.25, Ubuntu 26.04 (resolute), CentOS Stream 10, Oracle Linux 10 and Red Hat Enterprise Linux 9. The available versions of the image are:
 
     Zabbix common build base 6.0 (tags: alpine-6.0-latest, ubuntu-6.0-latest, ol-6.0-latest)
     Zabbix common build base 6.0.* (tags: alpine-6.0.*, ubuntu-6.0.*, ol-6.0.*)
