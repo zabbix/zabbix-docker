@@ -2,11 +2,14 @@
 
 source "${ENTRYPOINT_LIBS}/bootstrap.sh"
 source "${ENTRYPOINT_LIBS}/openssl.sh"
+source "${ENTRYPOINT_LIBS}/vault.sh"
 
 # Internal directory for TLS related files, used when TLS*File specified as plain text values
 readonly ZABBIX_INTERNAL_ENC_DIR="${ZABBIX_USER_HOME_DIR}/enc_internal"
 
 server_config() {
+    resolve_vault_token
+
     [[ -f "$ZBX_SERVER_CONFIG" ]] || error "Missing configuration file: $ZBX_SERVER_CONFIG"
 
     update_config_var "${ZBX_SERVER_CONFIG}" "ListenIP" "${ZBX_LISTENIP:-}"
