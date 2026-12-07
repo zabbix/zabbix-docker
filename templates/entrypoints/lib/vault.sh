@@ -1,6 +1,15 @@
 # shellcheck shell=bash
 
-get_vault_secrets() {
+# Resolve a HashiCorp Vault token supplied through VAULT_TOKEN_FILE.
+resolve_vault_token() {
+    [ "${ZBX_VAULT:-}" = "HashiCorp" ] || return 0
+    [ -n "${VAULT_TOKEN_FILE:-}" ] || return 0
+
+    file_env VAULT_TOKEN
+}
+
+# Database credentials stored in Vault (ZBX_VAULTDBPATH).
+resolve_vault_db_credentials() {
     local wait_timeout=5
     local vaultdata errors
     local cyberark_opts
@@ -16,7 +25,7 @@ get_vault_secrets() {
     vault_prefix="${ZBX_VAULTPREFIX:-}"
 
     if [ "${ZBX_VAULT:-}" = "HashiCorp" ]; then
-        file_env VAULT_TOKEN
+        resolve_vault_token
 
         if [ -z "$vault_prefix" ]; then
             vault_prefix="v1/${vault_db_path%%/*}/data"
@@ -31,7 +40,7 @@ get_vault_secrets() {
 
         info "***** VAULT URL: $vault_url"
 
-        while ! vaultdata="$(curl "${curl_opts[@]}" -H "X-Vault-Token: $VAULT_TOKEN" "$vault_url")"; do
+        while ! vaultdata="$(curl "${curl_opts[@]}" -H "X-Vault-Token: ${VAULT_TOKEN:-}" "$vault_url")"; do
             info "**** Vault is not available. Waiting ${wait_timeout} seconds... ****"
             sleep "$wait_timeout"
         done
