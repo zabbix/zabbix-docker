@@ -2,6 +2,7 @@
 
 source "${ENTRYPOINT_LIBS}/bootstrap.sh"
 source "${ENTRYPOINT_LIBS}/openssl.sh"
+source "${ENTRYPOINT_LIBS}/vault.sh"
 
 # Default Zabbix server host
 : "${ZBX_SERVER_HOST:=zabbix-server}"
@@ -11,6 +12,8 @@ readonly ZABBIX_INTERNAL_ENC_DIR="${ZABBIX_USER_HOME_DIR}/enc_internal"
 
 proxy_config() {
     local default_host_name="${1:-}"
+
+    resolve_vault_token
 
     [[ -f "$ZBX_PROXY_CONFIG" ]] || error "Missing configuration file: $ZBX_PROXY_CONFIG"
 

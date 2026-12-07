@@ -141,7 +141,7 @@ check_db_connect() {
         unset DB_SERVER_ZBX_PASS
 
         info "***** Connecting to vault... ******"
-        get_vault_secrets
+        resolve_vault_db_credentials
         DB_SERVER_ROOT_USER="${DB_SERVER_ZBX_USER}"
         DB_SERVER_ROOT_PASS="${DB_SERVER_ZBX_PASS}"
     fi
