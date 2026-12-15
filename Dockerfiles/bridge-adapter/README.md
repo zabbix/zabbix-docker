@@ -51,13 +51,21 @@ ZBX_ZABBIXAPITLSCONNECT=disabled
 
 For an HTTPS API URL, configure the TLS variables described below. Configure `ZBX_ALLOWEDAPIMETHODS_<N>` in the same file to allow the API methods required by the mobile application.
 
-Accept the EULA using a persistent data volume:
+Create a persistent directory on the container host and make it accessible to the Adapter user:
+
+```console
+$ sudo mkdir -p /path/to/zabbix-data/var/lib/zabbix/bridge-adapter
+$ sudo chown 1997:1997 /path/to/zabbix-data/var/lib/zabbix/bridge-adapter
+$ sudo chmod 0700 /path/to/zabbix-data/var/lib/zabbix/bridge-adapter
+```
+
+Accept the EULA using this directory:
 
 ```console
 $ docker run --rm --network none --read-only \
     --tmpfs /run/zabbix/secrets_internal \
     --env-file bridge-adapter.env \
-    --volume zabbix-bridge-adapter-data:/var/lib/zabbix/bridge-adapter \
+    --volume /path/to/zabbix-data/var/lib/zabbix/bridge-adapter:/var/lib/zabbix/bridge-adapter \
     zabbix/zabbix-bridge-adapter:tag accept-license
 ```
 
@@ -65,7 +73,7 @@ This command records acceptance of the specified EULA version and exits. Review 
 
 ## Start `zabbix-bridge-adapter`
 
-Start a Zabbix Bridge Adapter container using the same environment file and data volume:
+Start a Zabbix Bridge Adapter container using the same environment file and data directory:
 
 ```console
 $ docker run --name some-zabbix-bridge-adapter \
@@ -73,11 +81,13 @@ $ docker run --name some-zabbix-bridge-adapter \
     --read-only --tmpfs /tmp \
     --tmpfs /run/zabbix/secrets_internal \
     --env-file bridge-adapter.env \
-    --volume zabbix-bridge-adapter-data:/var/lib/zabbix/bridge-adapter \
+    --volume /path/to/zabbix-data/var/lib/zabbix/bridge-adapter:/var/lib/zabbix/bridge-adapter \
     -d zabbix/zabbix-bridge-adapter:tag
 ```
 
 Where `some-zabbix-bridge-adapter` is the name you want to assign to your container and `tag` specifies the image version.
+
+> **Important:** When Zabbix Bridge Adapter starts, it uses Zabbix server ID to enroll the server with the centrally hosted Zabbix Bridge. The resulting enrollment state and encryption keys are stored in `DataDir` (`/var/lib/zabbix/bridge-adapter` in the container). Losing these files can prevent the same Zabbix server from being enrolled again. Keep this directory on persistent storage, back it up before upgrading, replacing or recreating the container, and restore it unchanged before starting Adapter.
 
 ## Connects from Zabbix server in other containers
 
@@ -200,7 +210,7 @@ ZBX_TLSALLOWEDCN=
 
 ### ``/var/lib/zabbix/bridge-adapter``
 
-The volume stores persistent Adapter data and EULA acceptance. Use the same writable volume for license acceptance and service startup. For a bind mount, create the directory beforehand and grant access to UID `1997`. Run both containers with the same UID.
+The directory stores persistent Adapter data and EULA acceptance. Bind it to a persistent host directory and use the same writable directory for license acceptance and service startup. The host directory must be accessible to UID `1997`.
 
 ### ``/run/zabbix/secrets/tls``
 
