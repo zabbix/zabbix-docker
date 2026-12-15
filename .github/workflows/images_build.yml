@@ -378,7 +378,7 @@ jobs:
 
       - name: Scan for vulnerabilities
         if: ${{ matrix.os != 'centos' }}
-        uses: crazy-max/ghaction-container-scan@ffcba8deb5cb3531954cbedbbcd0179d79edf510 # v4.1.0
+        uses: crazy-max/ghaction-container-scan@d8ace562d54d4048970c461574c0b5c85d23f010 # v4.2.0
         with:
           image: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
           annotations: true
@@ -842,7 +842,7 @@ jobs:
 
       - name: Scan for vulnerabilities
         if: ${{ env.AUTO_PUSH_IMAGES == 'true' && matrix.os != 'centos' }}
-        uses: crazy-max/ghaction-container-scan@ffcba8deb5cb3531954cbedbbcd0179d79edf510 # v4.1.0
+        uses: crazy-max/ghaction-container-scan@d8ace562d54d4048970c461574c0b5c85d23f010 # v4.2.0
         with:
           image: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}@${{ matrix.build == 'snmptraps' && steps.docker_build_snmptraps.outputs.digest || steps.docker_build.outputs.digest }}
           annotations: true
