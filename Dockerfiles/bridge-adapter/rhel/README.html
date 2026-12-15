@@ -27,26 +27,32 @@ ZBX_ZABBIXAPIURL=http://zabbix-web-nginx:8080/api_jsonrpc.php
 ZBX_ZABBIXAPITLSCONNECT=disabled
 </code></pre>
 <p>For an HTTPS API URL, configure the TLS variables described below. Configure <code>ZBX_ALLOWEDAPIMETHODS_&lt;N&gt;</code> in the same file to allow the API methods required by the mobile application.</p>
-<p>Accept the EULA using a persistent data volume:</p>
+<p>Create a persistent directory on the container host and make it accessible to the Adapter user:</p>
+<pre><code class="lang-console">$ sudo mkdir -p /path/to/zabbix-data/var/lib/zabbix/bridge-adapter
+$ sudo chown 1997:1997 /path/to/zabbix-data/var/lib/zabbix/bridge-adapter
+$ sudo chmod 0700 /path/to/zabbix-data/var/lib/zabbix/bridge-adapter
+</code></pre>
+<p>Accept the EULA using this directory:</p>
 <pre><code class="lang-console">$ podman run --rm --network none --read-only \
     --tmpfs /run/zabbix/secrets_internal \
     --env-file bridge-adapter.env \
-    --volume zabbix-bridge-adapter-data:/var/lib/zabbix/bridge-adapter \
+    --volume /path/to/zabbix-data/var/lib/zabbix/bridge-adapter:/var/lib/zabbix/bridge-adapter \
     zabbix/zabbix-bridge-adapter-80:tag accept-license
 </code></pre>
 <p>This command records acceptance of the specified EULA version and exits. Review and accept the terms again if the bundled EULA changes.</p>
 
 <h2 id="start-zabbix-bridge-adapter">Start <code>zabbix-bridge-adapter</code></h2>
-<p>Start a Zabbix Bridge Adapter container using the same environment file and data volume:</p>
+<p>Start a Zabbix Bridge Adapter container using the same environment file and data directory:</p>
 <pre><code class="lang-console">$ podman run --name some-zabbix-bridge-adapter \
     --network zabbix-backend \
     --read-only --tmpfs /tmp \
     --tmpfs /run/zabbix/secrets_internal \
     --env-file bridge-adapter.env \
-    --volume zabbix-bridge-adapter-data:/var/lib/zabbix/bridge-adapter \
+    --volume /path/to/zabbix-data/var/lib/zabbix/bridge-adapter:/var/lib/zabbix/bridge-adapter \
     -d zabbix/zabbix-bridge-adapter-80:tag
 </code></pre>
 <p>Where <code>some-zabbix-bridge-adapter</code> is the name you want to assign to your container and <code>tag</code> specifies the image version.</p>
+<p><strong>Important:</strong> When Zabbix Bridge Adapter starts, it uses Zabbix server ID to enroll the server with the centrally hosted Zabbix Bridge. The resulting enrollment state and encryption keys are stored in <code>DataDir</code> (<code>/var/lib/zabbix/bridge-adapter</code> in the container). Losing these files can prevent the same Zabbix server from being enrolled again. Keep this directory on persistent storage, back it up before upgrading, replacing or recreating the container, and restore it unchanged before starting Adapter.</p>
 
 <h2 id="connects-from-zabbix-server-in-other-containers">Connects from Zabbix server in other containers</h2>
 <p>Connect Zabbix server to the same network and set its <code>ZBX_BRIDGEADAPTERURL</code> variable to:</p>
@@ -134,7 +140,7 @@ ZBX_TLSALLOWEDCN=
 
 <h2 id="allowed-volumes">Allowed volumes for the Zabbix Bridge Adapter container</h2>
 <h3 id="data-volume"><code>/var/lib/zabbix/bridge-adapter</code></h3>
-<p>The volume stores persistent Adapter data and EULA acceptance. Use the same writable volume for license acceptance and service startup. For a bind mount, create the directory beforehand and grant access to UID <code>1997</code>. Run both containers with the same UID.</p>
+<p>The directory stores persistent Adapter data and EULA acceptance. Bind it to a persistent host directory and use the same writable directory for license acceptance and service startup. The host directory must be accessible to UID <code>1997</code>.</p>
 
 <h3 id="tls-files-volume"><code>/run/zabbix/secrets/tls</code></h3>
 <p>The volume provides TLS files referenced by the <code>ZBX_TLSCAFILE</code>, <code>ZBX_TLSCERTFILE</code>, <code>ZBX_TLSKEYFILE</code> and <code>ZBX_ZABBIXAPITLSCAFILE</code> variables. Mount it read-only.</p>
