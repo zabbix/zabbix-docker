@@ -656,7 +656,7 @@ services:
   attach: false
   read_only: true
   volumes:
-   - snmptraps:/var/lib/zabbix/snmptraps:rwz
+   - snmptraps:/var/lib/zabbix/snmptraps:rw,z
    - ${DATA_DIRECTORY}/var/lib/zabbix/snmptrapd_config:/var/lib/zabbix/snmptrapd_config:rw
    - ${DATA_DIRECTORY}/var/lib/zabbix/mibs:/var/lib/zabbix/mibs:ro
   deploy:
