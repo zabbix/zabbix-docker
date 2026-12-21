@@ -4,13 +4,13 @@ ARG OS_BASE_IMAGE=mcr.microsoft.com/windows/servercore:ltsc2022
 
 ARG NASM_VERSION=3.02
 ARG VS_BUILDTOOLS_VERSION=17
-ARG PWSH_VERSION=7.7.0
+ARG PWSH_VERSION=7.7.1
 
-ARG PCRE2_VERSION=10.49
-ARG OPENSSL_VERSION=4.0.3
+ARG PCRE2_VERSION=10.50
+ARG OPENSSL_VERSION=4.0.4
 ARG LIBMODBUS_VERSION=3.2.0
 ARG ZLIB_VERSION=1.4
-ARG CURL_VERSION=8.23.0
+ARG CURL_VERSION=8.24.0
 ARG CARES_VERSION=1.34.9
 
 ARG MAJOR_VERSION=8.2
@@ -44,14 +44,14 @@ ARG CARES_URL=https://github.com/c-ares/c-ares/releases/download/v$CARES_VERSION
 
 ARG PWSH_URL=https://github.com/PowerShell/PowerShell/releases/download/v$PWSH_VERSION/PowerShell-$PWSH_VERSION-win-x64.zip
 
-ADD --checksum=sha256:40fa9173e167648fb872beaaeab667c8778eb37fabeefffa99a7753edb1a9479 $PCRE2_URL build_src\pcre2.zip
-ADD --checksum=sha256:325b5c806167c13b40b1ffeadfe0248197c00eccc4cf123ec1e28d2d2fd216d9 $OPENSSL_URL build_src\openssl.tar.gz
+ADD --checksum=sha256:01d18a10d51559709ba14d2a295c87aa51092b35bfa2be797f038aa545718815 $PCRE2_URL build_src\pcre2.zip
+ADD --checksum=sha256:88224ea8adb1e1802465e2c9095decc7ab8b44b55b9bcf734745bfc2acfa4cd2 $OPENSSL_URL build_src\openssl.tar.gz
 ADD --checksum=sha256:72239f319b9b8483e3d393c5a60865d734fcff18a8abbb2486e389834a2f6ef1 $LIBMODBUS_URL build_src\libmodbus.tar.gz
 ADD --checksum=sha256:02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584 $ZLIB_URL build_src\zlib.tar.gz
-ADD --checksum=sha256:e3de77cfa6367083c776a26647fc9f633b538c06c3baa73d931a252ac8f72b49 $CURL_URL build_src\curl.tar.gz
+ADD --checksum=sha256:879678355aba249bff88332d297dae28c606dbd435720faa52d166c2abf15ef4 $CURL_URL build_src\curl.tar.gz
 ADD --checksum=sha256:9364b70a12eb59a06830fb488d9357f90100dff0d98b23ea3593a183d43e6f2f $CARES_URL build_src\cares.tar.gz
 
-ADD --checksum=sha256:7c74e03b20a75b59715847439d046a6214b1863ee79b187872980f139bb4a05f $PWSH_URL build_deps\pwsh.zip
+ADD --checksum=sha256:8F4C3878C8DA9A5A599C23294FD585AB3C4269A4EC140CF18B7904CDCA132A48 $PWSH_URL build_deps\pwsh.zip
 ADD --checksum=sha256:4a92850b6e917da4fd010669b614b55dccf5b0ec333a534cc4be4700dfefdafd $GIT_URL build_deps\git.zip
 ADD --checksum=sha256:6a081a811781c30aca51dbc036afd93092af91e3297901f02c17043795a10690 $PERL_URL build_deps\perl.zip
 ADD --checksum=sha256:161d0bfaff53c2f9e9f3e69fd0672323ebabafd1268976a5cec11be92a19aee7 $NASM_URL build_deps\nasm.zip
