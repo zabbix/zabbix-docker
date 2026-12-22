@@ -1,7 +1,6 @@
 package main
 
 import (
-	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -10,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/testutil"
 )
 
 const allowedMethodsTemplate = "# AllowedAPIMethods=\n"
@@ -18,12 +18,6 @@ func newPrepareServiceFixture(t *testing.T) (bootstrap.Environment, string) {
 	t.Helper()
 
 	configDir := t.TempDir()
-	homeDir := t.TempDir()
-	for _, name := range []string{"enc", "enc_internal"} {
-		if err := os.Mkdir(filepath.Join(homeDir, name), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
 	templatePath := filepath.Join(configDir, allowedMethodsConfigFile)
 	if err := os.WriteFile(templatePath, []byte(allowedMethodsTemplate), 0o644); err != nil {
 		t.Fatal(err)
@@ -34,7 +28,7 @@ func newPrepareServiceFixture(t *testing.T) (bootstrap.Environment, string) {
 	runtimeAllowedMethodsConfigPath = runtimePath
 	t.Cleanup(func() { runtimeAllowedMethodsConfigPath = originalRuntimePath })
 
-	return bootstrap.Environment{"ZABBIX_CONF_DIR": configDir, "ZABBIX_USER_HOME_DIR": homeDir}, runtimePath
+	return bootstrap.Environment{"ZABBIX_CONF_DIR": configDir}, runtimePath
 }
 
 func TestPrepareService(t *testing.T) {
@@ -161,30 +155,11 @@ func TestPrepareLicenseAcceptance(t *testing.T) {
 }
 
 func TestLicenseAcceptanceLogs(t *testing.T) {
-	reader, writer, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	originalStdout := os.Stdout
-	os.Stdout = writer
-	t.Cleanup(func() {
-		os.Stdout = originalStdout
-		writer.Close()
-		reader.Close()
+	logs := testutil.CaptureStdout(t, func() {
+		if _, err := prepareLicenseAcceptance(bootstrap.Environment{"ZBX_EULAVERSION": "2026-09-29"}); err != nil {
+			t.Fatal(err)
+		}
 	})
-
-	_, err = prepareLicenseAcceptance(
-		bootstrap.Environment{"ZBX_EULAVERSION": "2026-09-29"},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	writer.Close()
-	os.Stdout = originalStdout
-	data, err := io.ReadAll(reader)
-	if err != nil {
-		t.Fatal(err)
-	}
 	for _, message := range []string{
 		`Requesting non-interactive EULA acceptance for version "2026-09-29" supplied by ZBX_EULAVERSION`,
 		"verify the bundled EULA version and write acceptance evidence",
@@ -192,8 +167,8 @@ func TestLicenseAcceptanceLogs(t *testing.T) {
 		"Adapter service will not be started",
 		`Executing: ["/usr/sbin/zabbix_bridge_adapter" "-c" "/etc/zabbix/zabbix_bridge_adapter.conf" "license" "accept" "--non-interactive" "--version" "2026-09-29"]`,
 	} {
-		if !strings.Contains(string(data), message) {
-			t.Errorf("acceptance log missing %q:\n%s", message, data)
+		if !strings.Contains(logs, message) {
+			t.Errorf("acceptance log missing %q:\n%s", message, logs)
 		}
 	}
 }

@@ -3,7 +3,6 @@
 package main
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -15,10 +14,6 @@ import (
 func TestPrepareService(t *testing.T) {
 	root := t.TempDir()
 	configDir := filepath.Join(root, "etc")
-	homeDir := filepath.Join(root, "home")
-	if err := os.MkdirAll(filepath.Join(homeDir, "enc_internal"), 0o700); err != nil {
-		t.Fatal(err)
-	}
 	hookOutput := filepath.Join(root, "hook-output")
 	testutil.WriteFile(t, filepath.Join(configDir, "entrypoint.d", "10-environment.sh"),
 		"printf '%s' \"$ZABBIX_CONF_DIR\" > \"$HOOK_OUTPUT\"\n")
@@ -32,7 +27,7 @@ func TestPrepareService(t *testing.T) {
 	}
 
 	env := bootstrap.Environment{
-		"ZABBIX_CONF_DIR": configDir, "ZABBIX_USER_HOME_DIR": homeDir,
+		"ZABBIX_CONF_DIR": configDir, "ZABBIX_USER_HOME_DIR": t.TempDir(),
 		"ZBX_SERVER_HOST": "server", "ZBX_LOADMODULE": "module.so",
 		"ZBX_ALLOWKEY_0":      "system.localtime",
 		"ZBX_DENYKEY_1":       "system.run[*]",

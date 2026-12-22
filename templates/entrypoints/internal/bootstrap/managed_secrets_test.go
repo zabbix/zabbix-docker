@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/testutil"
 )
 
 func TestManagedSecretsOpensRootLazilyOnce(t *testing.T) {
@@ -51,7 +53,7 @@ func TestResolveSecretsWithExternalValueDoesNotCreateManagedRoot(t *testing.T) {
 	if err := os.MkdirAll(dockerSecretsRoot, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	writeTestSecret(t, filepath.Join(dockerSecretsRoot, "password"), "secret")
+	testutil.WriteFile(t, filepath.Join(dockerSecretsRoot, "password"), "secret")
 
 	env := Environment{
 		"ZABBIX_USER_HOME_DIR": t.TempDir(),

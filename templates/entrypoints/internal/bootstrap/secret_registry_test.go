@@ -219,7 +219,7 @@ func TestResolveSecretsGeneratesTelemetryProviderCALocation(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			external, internal, _ := useSecretRoots(t)
-			writeTestSecret(t, filepath.Join(external, "providers", "telemetry-0", "ca.pem"), "certificate")
+			testutil.WriteFile(t, filepath.Join(external, "providers", "telemetry-0", "ca.pem"), "certificate")
 			env := Environment{
 				"ZABBIX_USER_HOME_DIR":                   t.TempDir(),
 				"ZBX_TELEMETRYPROVIDER_0":                `{"provider":"clickhouse","url":"https://clickhouse:8443","db":"zabbix"}`,
@@ -256,7 +256,7 @@ func TestResolveSecretsNamesInlineTelemetryCAForRehash(t *testing.T) {
 func TestResolveSecretsKeepsWebTelemetryCAAsFile(t *testing.T) {
 	external, internal, _ := useSecretRoots(t)
 	path := filepath.Join(external, "providers", "telemetry-0", "ca.pem")
-	writeTestSecret(t, path, "certificate")
+	testutil.WriteFile(t, path, "certificate")
 	env := Environment{
 		"ZABBIX_USER_HOME_DIR":               t.TempDir(),
 		"ZBX_TELEMETRYPROVIDER_0":            `{"provider":"clickhouse","url":"https://clickhouse:8443","db":"zabbix"}`,
@@ -279,9 +279,9 @@ func TestResolveSecretsKeepsWebTelemetryCAAsFile(t *testing.T) {
 func TestResolveSecretsUsesGlobalLocationsForHistoryProviderTLS(t *testing.T) {
 	external, internal, _ := useSecretRoots(t)
 	providerDir := filepath.Join(external, "providers", "history-0")
-	writeTestSecret(t, filepath.Join(providerDir, "ca.pem"), "ca")
-	writeTestSecret(t, filepath.Join(providerDir, "client.pem"), "certificate")
-	writeTestSecret(t, filepath.Join(providerDir, "client.key"), "key")
+	testutil.WriteFile(t, filepath.Join(providerDir, "ca.pem"), "ca")
+	testutil.WriteFile(t, filepath.Join(providerDir, "client.pem"), "certificate")
+	testutil.WriteFile(t, filepath.Join(providerDir, "client.key"), "key")
 	env := Environment{
 		"ZABBIX_USER_HOME_DIR":                   t.TempDir(),
 		"ZBX_HISTORYPROVIDER_0":                  `{"provider":"clickhouse","url":"https://clickhouse:8443","db":"zabbix"}`,
@@ -339,8 +339,8 @@ func TestResolveSecretsUsesGlobalLocationsForHistoryProviderTLS(t *testing.T) {
 
 func TestHistoryProviderTLSKeepsVaultFilesInSharedLocations(t *testing.T) {
 	external, internal, _ := useSecretRoots(t)
-	writeTestSecret(t, filepath.Join(external, "ssl", "certs", "vault.pem"), "vault")
-	writeTestSecret(t, filepath.Join(external, "providers", "history-0", "client.pem"), "history")
+	testutil.WriteFile(t, filepath.Join(external, "ssl", "certs", "vault.pem"), "vault")
+	testutil.WriteFile(t, filepath.Join(external, "providers", "history-0", "client.pem"), "history")
 	env := Environment{
 		"ZABBIX_USER_HOME_DIR":               t.TempDir(),
 		"ZBX_VAULT":                          "CyberArk",
