@@ -14,6 +14,17 @@ type indexedParam struct {
 	variable string
 }
 
+func CopyTemplate(templatePath, runtimePath string, mode os.FileMode) error {
+	data, err := os.ReadFile(templatePath)
+	if err != nil {
+		return fmt.Errorf("read configuration template: %w", err)
+	}
+	if err := os.WriteFile(runtimePath, data, mode); err != nil {
+		return fmt.Errorf("write runtime configuration: %w", err)
+	}
+	return nil
+}
+
 // MergeParameterValues adds one parameter per comma-separated item of
 // rawValue, preserving active values already present. An empty value removes
 // the parameter.
@@ -46,17 +57,21 @@ func SetParameter(configPath, param, value string) error {
 // The variables remain in the environment so the service can expand them
 // while reading its configuration.
 func UpdateIndexedParameter(env bootstrap.Environment, configPath, param, prefix string) error {
-	params, err := collectIndexedParams(env, map[string]string{prefix: param}, false)
+	variables, err := bootstrap.CollectIndexed(env, []string{prefix}, false)
 	if err != nil {
 		return err
 	}
-	if len(params) == 0 {
+	return WriteIndexedParameter(configPath, param, variables)
+}
+
+func WriteIndexedParameter(configPath, param string, variables []bootstrap.IndexedVariable) error {
+	if len(variables) == 0 {
 		return nil
 	}
 
-	values := make([]string, 0, len(params))
-	for _, entry := range params {
-		values = append(values, "${"+entry.variable+"}")
+	values := make([]string, 0, len(variables))
+	for _, variable := range variables {
+		values = append(values, "${"+variable.Name+"}")
 	}
 	return rewriteParameter(configPath, param, values, false)
 }
