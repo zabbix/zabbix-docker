@@ -7,34 +7,24 @@ import (
 	"testing"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/testutil"
 )
 
 func TestPrepareServiceWindows(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 
-	root := t.TempDir()
-	configDir := filepath.Join(root, "conf")
-	homeDir := filepath.Join(root, "home")
+	configDir := t.TempDir()
+	homeDir := t.TempDir()
 	pluginDirectory := filepath.Join(configDir, "zabbix_agent2.d", "plugins.d")
-	if err := os.MkdirAll(pluginDirectory, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(homeDir, "enc_internal"), 0o700); err != nil {
-		t.Fatal(err)
-	}
 	for name, content := range map[string]string{
 		"zabbix_agent2_aliases.conf":       "# Alias=\n",
 		"zabbix_agent2_item_keys.conf":     "# DenyKey=system.run[*]\n",
 		"zabbix_agent2_perf_counters.conf": "# PerfCounter=\n# PerfCounterEn=\n",
 	} {
-		if err := os.WriteFile(filepath.Join(configDir, name), []byte(content), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		testutil.WriteFile(t, filepath.Join(configDir, name), content)
 	}
 	for _, name := range []string{"mongodb.conf", "postgresql.conf", "mssql.conf", "ember.conf", "ceph.conf"} {
-		if err := os.WriteFile(filepath.Join(pluginDirectory, name), []byte("# plugin config\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		testutil.WriteFile(t, filepath.Join(pluginDirectory, name), "# plugin config\n")
 	}
 
 	env := bootstrap.Environment{

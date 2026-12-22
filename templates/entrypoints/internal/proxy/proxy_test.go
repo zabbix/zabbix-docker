@@ -9,24 +9,10 @@ import (
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
 )
 
-// proxyEnvironment prepares the directories and configuration files that the
-// proxy images ship, and returns the environment pointing at them.
 func proxyEnvironment(t *testing.T) (bootstrap.Environment, string) {
 	t.Helper()
 
-	homeDir := t.TempDir()
 	configDir := t.TempDir()
-	internalCADir := filepath.Join(homeDir, "ssl", "ssl_ca_internal")
-	for _, dir := range []string{
-		filepath.Join(homeDir, "enc"),
-		filepath.Join(homeDir, "enc_internal"),
-		filepath.Join(homeDir, "ssl", "ssl_ca"),
-		internalCADir,
-	} {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
 	for _, name := range []string{"zabbix_proxy_modules.conf", "zabbix_proxy_telemetry.conf"} {
 		if err := os.WriteFile(filepath.Join(configDir, name), nil, 0o644); err != nil {
 			t.Fatal(err)
@@ -34,9 +20,8 @@ func proxyEnvironment(t *testing.T) (bootstrap.Environment, string) {
 	}
 
 	return bootstrap.Environment{
-		"ZABBIX_USER_HOME_DIR": homeDir,
+		"ZABBIX_USER_HOME_DIR": t.TempDir(),
 		"ZABBIX_CONF_DIR":      configDir,
-		"ZBX_SSLCALOCATION":    internalCADir,
 	}, configDir
 }
 

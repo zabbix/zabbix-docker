@@ -3,7 +3,6 @@
 package main
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -15,13 +14,8 @@ import (
 func TestPrepareService(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 
-	root := t.TempDir()
-	configDir := filepath.Join(root, "etc")
-	homeDir := filepath.Join(root, "home")
+	configDir := t.TempDir()
 	pluginDirectory := filepath.Join(configDir, "zabbix_agent2.d", "plugins.d")
-	if err := os.MkdirAll(filepath.Join(homeDir, "enc_internal"), 0o700); err != nil {
-		t.Fatal(err)
-	}
 	for name, content := range map[string]string{
 		"zabbix_agent2_item_keys.conf":       "# DenyKey=system.run[*]\n",
 		"zabbix_agent2_aliases.conf":         "# Alias=\n",
@@ -34,7 +28,7 @@ func TestPrepareService(t *testing.T) {
 	}
 
 	env := bootstrap.Environment{
-		"ZABBIX_CONF_DIR": configDir, "ZABBIX_USER_HOME_DIR": homeDir,
+		"ZABBIX_CONF_DIR": configDir, "ZABBIX_USER_HOME_DIR": t.TempDir(),
 		"ZBX_SERVER_HOST": "server", "ZBX_ENABLEPERSISTENTBUFFER": "true",
 		"ZBX_PERSISTENTBUFFERFILE": "/buffer/agent2.db", "ZBX_ENABLESTATUSPORT": "true",
 		"ZBX_ALLOWKEY_0":       "system.localtime",

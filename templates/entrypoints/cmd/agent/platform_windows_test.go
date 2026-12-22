@@ -7,30 +7,21 @@ import (
 	"testing"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/testutil"
 )
 
 func TestPrepareServiceWindows(t *testing.T) {
-	root := t.TempDir()
-	configDir := filepath.Join(root, "conf")
-	homeDir := filepath.Join(root, "home")
-	if err := os.MkdirAll(filepath.Join(homeDir, "enc_internal"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(configDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	configDir := t.TempDir()
 	for name, content := range map[string]string{
 		"zabbix_agentd_aliases.conf":       "# Alias=\n",
 		"zabbix_agentd_item_keys.conf":     "# DenyKey=system.run[*]\n",
 		"zabbix_agentd_perf_counters.conf": "# PerfCounter=\n# PerfCounterEn=\n",
 	} {
-		if err := os.WriteFile(filepath.Join(configDir, name), []byte(content), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		testutil.WriteFile(t, filepath.Join(configDir, name), content)
 	}
 
 	env := bootstrap.Environment{
-		"ZABBIX_CONF_DIR": configDir, "ZABBIX_USER_HOME_DIR": homeDir,
+		"ZABBIX_CONF_DIR": configDir, "ZABBIX_USER_HOME_DIR": t.TempDir(),
 		"ZBX_ALIAS_0":         "custom.echo:system.localtime",
 		"ZBX_PERFCOUNTER_0":   `interrupts,"\Processor(0)\Interrupts/sec",60`,
 		"ZBX_PERFCOUNTEREN_0": `interrupts.en,"\Processor(0)\Interrupts/sec",60`,

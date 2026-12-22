@@ -3,24 +3,13 @@
 package main
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
 )
 
 func TestPrepareService(t *testing.T) {
-	homeDir := t.TempDir()
-	encryptionDirectory := filepath.Join(homeDir, "enc_internal")
-	if err := os.Mkdir(encryptionDirectory, 0o700); err != nil {
-		t.Fatal(err)
-	}
-
-	env := bootstrap.Environment{
-		"ZABBIX_USER_HOME_DIR": homeDir,
-		"MYSQL_PASSWORD":       "password",
-	}
+	env := bootstrap.Environment{"MYSQL_PASSWORD": "password"}
 	if err := prepareService(env); err != nil {
 		t.Fatal(err)
 	}
@@ -35,9 +24,6 @@ func TestPrepareService(t *testing.T) {
 
 func TestPrepareServiceKeepsExplicitAllowedIP(t *testing.T) {
 	homeDir := t.TempDir()
-	if err := os.Mkdir(filepath.Join(homeDir, "enc_internal"), 0o700); err != nil {
-		t.Fatal(err)
-	}
 	env := bootstrap.Environment{
 		"ZABBIX_USER_HOME_DIR": homeDir,
 		"ZBX_ALLOWEDIP":        "192.0.2.1",

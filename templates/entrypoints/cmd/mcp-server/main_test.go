@@ -44,10 +44,6 @@ func TestPrepareServiceKeepsExplicitAllowedIP(t *testing.T) {
 
 func serviceFixture(t *testing.T) (bootstrap.Environment, string) {
 	t.Helper()
-	homeDir := t.TempDir()
-	if err := os.Mkdir(filepath.Join(homeDir, "enc_internal"), 0o700); err != nil {
-		t.Fatal(err)
-	}
 	configDir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(configDir, "zabbix_mcp_server_tool_access.conf"),
 		[]byte("DenyTool=item_get\n"), 0o444,
@@ -55,7 +51,7 @@ func serviceFixture(t *testing.T) (bootstrap.Environment, string) {
 		t.Fatal(err)
 	}
 	return bootstrap.Environment{
-		"ZABBIX_USER_HOME_DIR": homeDir,
+		"ZABBIX_USER_HOME_DIR": t.TempDir(),
 		"ZABBIX_CONF_DIR":      configDir,
 	}, filepath.Join(t.TempDir(), "zabbix_mcp_server_tool_access.conf")
 }
