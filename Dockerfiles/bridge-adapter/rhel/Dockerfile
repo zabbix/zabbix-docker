@@ -5,8 +5,8 @@ ARG RUNTIME_PREP_BASE_IMAGE=registry.access.redhat.com/ubi10/ubi:10.3
 ARG GO_BASE_IMAGE=registry.access.redhat.com/ubi10/go-toolset:1.27
 
 ARG MAJOR_VERSION=8.0
-ARG RELEASE=0
-ARG ZBX_VERSION=${MAJOR_VERSION}.0
+ARG RELEASE=1
+ARG ZBX_VERSION=${MAJOR_VERSION}.1
 
 FROM ${GO_BASE_IMAGE} AS builder
 
