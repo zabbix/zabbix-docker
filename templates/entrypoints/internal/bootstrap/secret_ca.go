@@ -74,7 +74,7 @@ func resolveGlobalCA(managed *managedSecrets, env Environment, files []fileSecre
 		delete(env, "ZBX_SSLCALOCATION")
 		return managed.removeTree(target)
 	}
-	if err := prepareManagedCADir(managed, target, []string{source}, extras); err != nil {
+	if err := prepareManagedCADir(managed, target, source, extras); err != nil {
 		return err
 	}
 	for _, spec := range historySpecs {
@@ -99,7 +99,7 @@ func resolveWebAPMCA(managed *managedSecrets, env Environment) error {
 		return managed.removeTree(filepath.Join(internalSecretsRoot, "apm", "ca"))
 	}
 	target := filepath.Join(internalSecretsRoot, "apm", "ca")
-	if err := prepareManagedCADir(managed, target, []string{current}, nil); err != nil {
+	if err := prepareManagedCADir(managed, target, current, nil); err != nil {
 		return err
 	}
 	env["ZBX_APM_CA_LOCATION"] = target
@@ -117,7 +117,7 @@ func resolveProviderCAs(managed *managedSecrets, env Environment, files []fileSe
 		}
 		target := filepath.Join(internalSecretsRoot, filepath.FromSlash(spec.category), "ca")
 		extra := []managedCAFile{{name: generatedProviderCAFileName(spec.file, path), path: path}}
-		if err := prepareManagedCADir(managed, target, nil, extra); err != nil {
+		if err := prepareManagedCADir(managed, target, "", extra); err != nil {
 			return fmt.Errorf("%s: %w", spec.file, err)
 		}
 		env[strings.TrimSuffix(spec.file, "FILE")+"LOCATION"] = target
@@ -125,7 +125,7 @@ func resolveProviderCAs(managed *managedSecrets, env Environment, files []fileSe
 	return nil
 }
 
-func prepareManagedCADir(managed *managedSecrets, target string, sources []string, files []managedCAFile) error {
+func prepareManagedCADir(managed *managedSecrets, target, sourceDir string, files []managedCAFile) error {
 	type content struct {
 		data   []byte
 		source string
@@ -145,15 +145,9 @@ func prepareManagedCADir(managed *managedSecrets, target string, sources []strin
 		contents[name] = content{data: data, source: source}
 		return nil
 	}
-	for _, sourceDir := range sources {
-		if sourceDir == "" {
-			continue
-		}
+	if sourceDir != "" {
 		entries, err := os.ReadDir(sourceDir)
-		if errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-		if err != nil {
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("read CA source directory %q: %w", sourceDir, err)
 		}
 		for _, entry := range entries {

@@ -135,7 +135,6 @@ func ResolveSecrets(env Environment, component SecretComponent, command SecretCo
 	if len(files) == 0 && len(values) == 0 && len(aliases) == 0 {
 		return nil
 	}
-	normalizeEmptySecretSources(env, files, values)
 
 	for _, alias := range aliases {
 		if err := normalizeSecretAlias(env, alias); err != nil {

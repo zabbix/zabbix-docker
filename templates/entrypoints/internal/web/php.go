@@ -48,7 +48,7 @@ var phpDefaults = []struct{ name, value string }{
 	{"ZBX_SERVER_TLS_ACTIVE", "0"},
 }
 
-func prepareFrontendAliases(env bootstrap.Environment) error {
+func prepareFrontendAliases(env bootstrap.Environment) {
 	// Apply this before configuring the bootstrap database connection as well as PHP.
 	env.SetDefaultNonEmpty("ZBX_DB_VERIFY_HOST", "true")
 
@@ -56,7 +56,6 @@ func prepareFrontendAliases(env bootstrap.Environment) error {
 		env["ZBX_DBTLSCIPHER"] = env["ZBX_DB_CIPHER_LIST"]
 	}
 	delete(env, "ZBX_DB_CIPHER_LIST")
-	return nil
 }
 
 func preparePHP(env bootstrap.Environment, dbType DBType) error {

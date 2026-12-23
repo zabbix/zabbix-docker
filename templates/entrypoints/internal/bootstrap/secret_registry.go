@@ -40,9 +40,9 @@ func secretPlan(env Environment, component SecretComponent, command SecretComman
 	webCerts := WebCertsDir
 
 	var files []fileSecretSpec
-	addFiles := func(category, legacy string, standard, active bool, names ...string) {
+	addFiles := func(category, legacy string, active bool, names ...string) {
 		for _, name := range names {
-			files = append(files, fileSecretSpec{inline: name, file: name + "FILE", category: category, legacyDir: legacy, standard: standard, active: active})
+			files = append(files, fileSecretSpec{inline: name, file: name + "FILE", category: category, legacyDir: legacy, active: active})
 		}
 	}
 	var values []valueSecretSpec
@@ -61,32 +61,31 @@ func secretPlan(env Environment, component SecretComponent, command SecretComman
 	if service {
 		switch component {
 		case SecretsAgent, SecretsAgent2:
-			addFiles("tls", enc, false, true, "ZBX_TLSCA", "ZBX_TLSCRL", "ZBX_TLSCERT", "ZBX_TLSKEY", "ZBX_TLSPSK")
+			addFiles("tls", enc, true, "ZBX_TLSCA", "ZBX_TLSCRL", "ZBX_TLSCERT", "ZBX_TLSKEY", "ZBX_TLSPSK")
 		case SecretsWebService:
-			addFiles("tls", enc, false, secretModeEnabled(env, "cert", "ZBX_TLSACCEPT"), "ZBX_TLSCA", "ZBX_TLSCERT", "ZBX_TLSKEY")
+			addFiles("tls", enc, tlsAcceptsCert(env["ZBX_TLSACCEPT"]), "ZBX_TLSCA", "ZBX_TLSCERT", "ZBX_TLSKEY")
 		case SecretsMCPServer:
-			addFiles("tls", enc, false, secretModeEnabled(env, "cert", "ZBX_TLSACCEPT"), "ZBX_TLSCERT", "ZBX_TLSKEY")
+			addFiles("tls", enc, tlsAcceptsCert(env["ZBX_TLSACCEPT"]), "ZBX_TLSCERT", "ZBX_TLSKEY")
 		case SecretsBridge:
 			listenerTLS := strings.EqualFold(env["ZBX_TLSMODE"], "tls") || strings.EqualFold(env["ZBX_TLSMODE"], "mtls")
 			listenerMTLS := strings.EqualFold(env["ZBX_TLSMODE"], "mtls")
 			apiTLS := strings.EqualFold(env["ZBX_ZABBIXAPITLSCONNECT"], "verify_ca") ||
 				strings.EqualFold(env["ZBX_ZABBIXAPITLSCONNECT"], "verify_full")
-			addFiles("tls", "", false, listenerMTLS, "ZBX_TLSCA")
-			addFiles("tls", "", false, listenerTLS, "ZBX_TLSCERT", "ZBX_TLSKEY")
-			addFiles("tls", "", false, apiTLS, "ZBX_ZABBIXAPITLSCA")
+			addFiles("tls", "", listenerMTLS, "ZBX_TLSCA")
+			addFiles("tls", "", listenerTLS, "ZBX_TLSCERT", "ZBX_TLSKEY")
+			addFiles("tls", "", apiTLS, "ZBX_ZABBIXAPITLSCA")
 		}
 		if server {
-			addFiles("tls", enc, false, true, "ZBX_TLSCA", "ZBX_TLSCRL", "ZBX_TLSCERT", "ZBX_TLSKEY")
+			addFiles("tls", enc, true, "ZBX_TLSCA", "ZBX_TLSCRL", "ZBX_TLSCERT", "ZBX_TLSKEY")
 		}
 		if proxy {
-			addFiles("tls", enc, false, true, "ZBX_TLSCA", "ZBX_TLSCRL", "ZBX_TLSCERT", "ZBX_TLSKEY", "ZBX_TLSPSK")
-			addFiles("apm", "", false, envEnabled(env["ZBX_STARTAPMCOLLECTOR"]), "ZBX_APMTLSCA", "ZBX_APMTLSCERT", "ZBX_APMTLSKEY")
+			addFiles("tls", enc, true, "ZBX_TLSCA", "ZBX_TLSCRL", "ZBX_TLSCERT", "ZBX_TLSKEY", "ZBX_TLSPSK")
+			addFiles("apm", "", envEnabled(env["ZBX_STARTAPMCOLLECTOR"]), "ZBX_APMTLSCA", "ZBX_APMTLSCERT", "ZBX_APMTLSKEY")
 		}
 		if web {
-			addFiles("tls", enc, false, envEnabled(env["ZBX_SERVER_TLS_ACTIVE"]), "ZBX_SERVER_TLS_CA", "ZBX_SERVER_TLS_CERT", "ZBX_SERVER_TLS_KEY")
-			addFiles("sso", webCerts, false, true, "ZBX_SSO_SP_KEY", "ZBX_SSO_SP_CERT", "ZBX_SSO_IDP_CERT")
-			apmActive := env["ZBX_APM_CA"] != "" || env["ZBX_APM_CAFILE"] != "" || env["ZBX_APM_CA_LOCATION"] != ""
-			addFiles("apm", "", false, apmActive, "ZBX_APM_CA")
+			addFiles("tls", enc, envEnabled(env["ZBX_SERVER_TLS_ACTIVE"]), "ZBX_SERVER_TLS_CA", "ZBX_SERVER_TLS_CERT", "ZBX_SERVER_TLS_KEY")
+			addFiles("sso", webCerts, true, "ZBX_SSO_SP_KEY", "ZBX_SSO_SP_CERT", "ZBX_SSO_IDP_CERT")
+			addFiles("apm", "", true, "ZBX_APM_CA")
 		}
 	}
 
@@ -127,9 +126,7 @@ func secretPlan(env Environment, component SecretComponent, command SecretComman
 				}
 				files = append(files, fileSecretSpec{inline: file.inline, file: file.file, category: category, legacyDir: legacy, active: vaultActive})
 			}
-			for _, name := range []string{"VAULT_TOKEN", "ZBX_VAULTAPPROLEID", "ZBX_VAULTAPPSECRETID"} {
-				values = append(values, valueSecretSpec{name: name, category: "vault", active: vaultActive})
-			}
+			addValues("vault", vaultActive, "VAULT_TOKEN", "ZBX_VAULTAPPROLEID", "ZBX_VAULTAPPSECRETID")
 			aliases = append(aliases,
 				secretAlias{legacy: "ZBX_VAULTCERTFILE", canonical: "ZBX_VAULTTLSCERTFILE"},
 				secretAlias{legacy: "ZBX_VAULTKEYFILE", canonical: "ZBX_VAULTTLSKEYFILE"},
@@ -177,12 +174,10 @@ func hasProviderSecretSuffix(name string, suffixes []string) bool {
 	return false
 }
 
-func secretModeEnabled(env Environment, mode string, names ...string) bool {
-	for _, name := range names {
-		for value := range strings.SplitSeq(env[name], ",") {
-			if strings.EqualFold(strings.TrimSpace(value), mode) {
-				return true
-			}
+func tlsAcceptsCert(modes string) bool {
+	for mode := range strings.SplitSeq(modes, ",") {
+		if strings.EqualFold(strings.TrimSpace(mode), "cert") {
+			return true
 		}
 	}
 	return false

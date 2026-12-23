@@ -66,7 +66,7 @@ func cleanupStaleProviderSecrets(managed *managedSecrets, component SecretCompon
 			if errors.Is(readErr, os.ErrNotExist) {
 				continue
 			}
-			if readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
+			if readErr != nil {
 				return fmt.Errorf("read stale provider CA directory %q: %w", caDir, readErr)
 			}
 			caEntries, readErr := ca.ReadDir(-1)
@@ -106,36 +106,12 @@ func normalizeSecretAlias(env Environment, alias secretAlias) error {
 	return nil
 }
 
-func normalizeEmptySecretSources(env Environment, files []fileSecretSpec, values []valueSecretSpec) {
-	removeEmpty := func(name string) {
-		if value, exists := env[name]; exists && value == "" {
-			delete(env, name)
-		}
-	}
-	for _, spec := range files {
-		removeEmpty(spec.inline)
-		removeEmpty(spec.file)
-	}
-	for _, spec := range values {
-		removeEmpty(spec.name)
-		removeEmpty(spec.name + "_FILE")
-	}
-}
-
 func resolveFileSecret(managed *managedSecrets, env Environment, spec fileSecretSpec) error {
 	inline := env[spec.inline]
 	path := env[spec.file]
 	managedPath := filepath.Join(internalSecretsRoot, filepath.FromSlash(spec.category), spec.file)
 	delete(env, spec.inline)
-	if !spec.active {
-		if err := managed.removeSecret(managedPath); err != nil {
-			return err
-		}
-		delete(env, spec.file)
-		return nil
-	}
-
-	if inline == "" && path == "" {
+	if !spec.active || (inline == "" && path == "") {
 		if err := managed.removeSecret(managedPath); err != nil {
 			return err
 		}
@@ -166,7 +142,7 @@ func resolveValueSecret(env Environment, spec valueSecretSpec) error {
 	fileName := spec.name + "_FILE"
 	value := env[spec.name]
 	path := env[fileName]
-	if !spec.active {
+	if !spec.active || (value == "" && path == "") {
 		delete(env, spec.name)
 		delete(env, fileName)
 		return nil

@@ -23,16 +23,14 @@ type DBTLSConfig struct {
 
 // ResolveServiceDBTLS resolves database TLS file names for Zabbix server and
 // proxy images.
-func ResolveServiceDBTLS(env Environment) (DBTLSConfig, error) {
-	mode := env["ZBX_DBTLSCONNECT"]
-	return dbTLSConfig(env, mode), nil
+func ResolveServiceDBTLS(env Environment) DBTLSConfig {
+	return dbTLSConfig(env, env["ZBX_DBTLSCONNECT"])
 }
 
 // ResolveFrontendDBTLS resolves database TLS file names for frontend images.
-func ResolveFrontendDBTLS(env Environment) (DBTLSConfig, error) {
-	encrypted := envEnabled(env["ZBX_DB_ENCRYPTION"])
-	if !encrypted {
-		return DBTLSConfig{}, nil
+func ResolveFrontendDBTLS(env Environment) DBTLSConfig {
+	if !envEnabled(env["ZBX_DB_ENCRYPTION"]) {
+		return DBTLSConfig{}
 	}
 
 	// Supplying a CA upgrades encryption-only mode to certificate verification.
@@ -44,7 +42,7 @@ func ResolveFrontendDBTLS(env Environment) (DBTLSConfig, error) {
 		}
 	}
 
-	return dbTLSConfig(env, mode), nil
+	return dbTLSConfig(env, mode)
 }
 
 func dbTLSConfig(env Environment, mode string) DBTLSConfig {
