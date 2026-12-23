@@ -13,7 +13,7 @@ import (
 
 // tlsResolver resolves the TLS settings of one configuration flavour: the
 // Zabbix server and proxy variables, or the PHP frontend variables.
-type tlsResolver func(bootstrap.Environment) (bootstrap.DBTLSConfig, error)
+type tlsResolver func(bootstrap.Environment) bootstrap.DBTLSConfig
 
 // DB carries the resolved PostgreSQL connection target and the
 // working and administrative credentials.
@@ -54,11 +54,7 @@ func newDB(env bootstrap.Environment, resolveTLS tlsResolver) *DB {
 // Configure resolves the connection target, schema and credentials from the
 // environment or Vault.
 func (db *DB) Configure(defaultDBName string) error {
-	tls, err := db.resolveTLS(db.env)
-	if err != nil {
-		return err
-	}
-	db.tls = tls
+	db.tls = db.resolveTLS(db.env)
 
 	host := db.env.ValueOrDefault("DB_SERVER_HOST", "postgres-server")
 	port, err := bootstrap.ResolveDBPort(db.env, "5432")

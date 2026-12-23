@@ -78,9 +78,7 @@ func Run(env bootstrap.Environment, db DB, opts Options, args []string) error {
 		return err
 	}
 
-	if err := prepareFrontendAliases(env); err != nil {
-		return err
-	}
+	prepareFrontendAliases(env)
 
 	if err := db.Configure(dbName); err != nil {
 		return err

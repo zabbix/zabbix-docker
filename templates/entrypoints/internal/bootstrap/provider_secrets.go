@@ -93,7 +93,6 @@ func buildProviderFileSecretSuffixes() []string {
 			suffixes = append(suffixes, secret.Suffix+"LOCATION")
 		}
 	}
-	sort.SliceStable(suffixes, func(i, j int) bool { return len(suffixes[i]) > len(suffixes[j]) })
 	return suffixes
 }
 
@@ -104,6 +103,5 @@ func buildProviderLocationSuffixes() []string {
 			suffixes = append(suffixes, secret.Suffix+"LOCATION")
 		}
 	}
-	sort.SliceStable(suffixes, func(i, j int) bool { return len(suffixes[i]) > len(suffixes[j]) })
 	return suffixes
 }

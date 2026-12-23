@@ -11,19 +11,13 @@ import (
 
 func TestResolveDBTLS(t *testing.T) {
 	env := Environment{"ZBX_DBTLSCONNECT": "verify_ca", "ZBX_DBTLSCAFILE": "/run/secrets/ca.pem"}
-	config, err := ResolveServiceDBTLS(env)
-	if err != nil {
-		t.Fatal(err)
-	}
+	config := ResolveServiceDBTLS(env)
 	if want := "/run/secrets/ca.pem"; config.CAFile != want || env["ZBX_DBTLSCAFILE"] != want {
 		t.Fatalf("resolved DB TLS file = %q, environment = %q", config.CAFile, env["ZBX_DBTLSCAFILE"])
 	}
 
 	env = Environment{"ZBX_DBTLSCAFILE": "missing.pem"}
-	config, err = ResolveServiceDBTLS(env)
-	if err != nil {
-		t.Fatalf("disabled DB TLS validated an unused file: %v", err)
-	}
+	config = ResolveServiceDBTLS(env)
 	if config.ConnectMode != "" || config.CAFile != "missing.pem" || env[envDBTLSCAFile] != "missing.pem" {
 		t.Fatalf("disabled DB TLS changed file settings: config=%+v, env=%v", config, env)
 	}
@@ -39,10 +33,7 @@ func TestDBTLSByComponent(t *testing.T) {
 		"ZBX_DB_VERIFY_HOST": "true",
 	}
 
-	service, err := ResolveServiceDBTLS(env)
-	if err != nil {
-		t.Fatal(err)
-	}
+	service := ResolveServiceDBTLS(env)
 	wantService := DBTLSConfig{
 		ConnectMode: "verify_ca",
 		CAFile:      "/shared/ca.pem",
@@ -53,10 +44,7 @@ func TestDBTLSByComponent(t *testing.T) {
 		t.Fatalf("service TLS settings = %#v, want %#v", service, wantService)
 	}
 
-	frontend, err := ResolveFrontendDBTLS(env)
-	if err != nil {
-		t.Fatal(err)
-	}
+	frontend := ResolveFrontendDBTLS(env)
 	wantFrontend := DBTLSConfig{
 		ConnectMode: "verify_full",
 		CAFile:      "/shared/ca.pem",
@@ -90,10 +78,7 @@ func TestFrontendDBTLS(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			settings, err := ResolveFrontendDBTLS(test.env)
-			if err != nil {
-				t.Fatal(err)
-			}
+			settings := ResolveFrontendDBTLS(test.env)
 			if settings.ConnectMode != test.mode {
 				t.Fatalf("connection mode = %q, want %q", settings.ConnectMode, test.mode)
 			}
@@ -131,10 +116,7 @@ func TestFrontendDBTLSBooleanValues(t *testing.T) {
 
 func checkFrontendDBTLSMode(t *testing.T, env Environment, want string) {
 	t.Helper()
-	settings, err := ResolveFrontendDBTLS(env)
-	if err != nil {
-		t.Fatal(err)
-	}
+	settings := ResolveFrontendDBTLS(env)
 	if settings.ConnectMode != want {
 		t.Fatalf("connection mode = %q, want %q", settings.ConnectMode, want)
 	}

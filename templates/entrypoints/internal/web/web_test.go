@@ -22,9 +22,7 @@ func TestPreparePHPUsesFrontendSettings(t *testing.T) {
 		"DAEMON_GROUP":         "zabbix",
 		"ZBX_DB_CIPHER_LIST":   "cipher",
 	}
-	if err := prepareFrontendAliases(env); err != nil {
-		t.Fatal(err)
-	}
+	prepareFrontendAliases(env)
 	if env["ZBX_DB_VERIFY_HOST"] != "true" {
 		t.Fatal("database hostname verification must default to true before the bootstrap connection")
 	}
@@ -80,9 +78,7 @@ func TestPreparePHPKeepsDisabledDBHostVerification(t *testing.T) {
 		"DAEMON_GROUP":         "zabbix",
 		"ZBX_DB_VERIFY_HOST":   "false",
 	}
-	if err := prepareFrontendAliases(explicitEnv); err != nil {
-		t.Fatal(err)
-	}
+	prepareFrontendAliases(explicitEnv)
 	if err := preparePHP(explicitEnv, MySQL); err != nil {
 		t.Fatal(err)
 	}
@@ -96,9 +92,7 @@ func TestPrepareFrontendAliasesCipherPriority(t *testing.T) {
 		"ZBX_DB_CIPHER_LIST": "legacy",
 		"ZBX_DBTLSCIPHER":    "current",
 	}
-	if err := prepareFrontendAliases(env); err != nil {
-		t.Fatal(err)
-	}
+	prepareFrontendAliases(env)
 	if env["ZBX_DBTLSCIPHER"] != "current" {
 		t.Fatalf("ZBX_DBTLSCIPHER=%q, want current", env["ZBX_DBTLSCIPHER"])
 	}
