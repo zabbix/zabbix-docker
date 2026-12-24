@@ -3,14 +3,11 @@ package storageprovider
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
-	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/secrets"
 )
-
-// Match the longest suffix first: _PASSWORD also matches _SSL_KEY_PASSWORD.
-var secretSuffixes = secrets.ProviderSuffixes()
 
 // indexedNames returns consecutive provider names and checks that credentials
 // are attached to a provider.
@@ -20,18 +17,13 @@ func indexedNames(env bootstrap.Environment, prefix string) ([]string, error) {
 		if name != prefix && !strings.HasPrefix(name, prefix+"_") {
 			continue
 		}
-		if base, found := strings.CutSuffix(name, schemaSuffix); found {
-			if value != "" && env[base] == "" {
-				return nil, fmt.Errorf("%s requires a matching JSON provider", name)
-			}
-			continue
+		base, found := strings.CutSuffix(name, schemaSuffix)
+		if !found {
+			base, found = credentialBase(name)
 		}
-		if base, isCredential := credentialBase(name); isCredential {
-			if value == "" {
-				continue
-			}
-			if _, exists := env[base]; !exists {
-				return nil, fmt.Errorf("%s credentials require a matching JSON provider", base)
+		if found {
+			if value != "" && env[base] == "" {
+				return nil, fmt.Errorf("%s requires a matching JSON provider %s", name, base)
 			}
 			continue
 		}
@@ -50,7 +42,19 @@ func indexedNames(env bootstrap.Environment, prefix string) ([]string, error) {
 	return names, nil
 }
 
-// credentialBase returns the provider variable a credential variable belongs to.
+// Match the longest suffix first: _PASSWORD also matches _SSL_KEY_PASSWORD.
+var secretSuffixes = func() []string {
+	var suffixes []string
+	for _, secret := range SecretDefinitions {
+		suffixes = append(suffixes, secret.Suffix, secret.FileSuffix())
+		if secret.LocationField != "" {
+			suffixes = append(suffixes, secret.Suffix+"LOCATION")
+		}
+	}
+	sort.Slice(suffixes, func(i, j int) bool { return len(suffixes[i]) > len(suffixes[j]) })
+	return suffixes
+}()
+
 func credentialBase(name string) (string, bool) {
 	for _, suffix := range secretSuffixes {
 		if base, found := strings.CutSuffix(name, suffix); found {

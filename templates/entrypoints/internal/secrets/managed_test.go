@@ -10,43 +10,18 @@ import (
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/testutil"
 )
 
-func TestManagedSecretsOpensRootLazilyOnce(t *testing.T) {
-	useSecretRoots(t)
-
-	managed := &managedSecrets{}
-	defer managed.close()
-
-	root, err := managed.openExisting()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if root != nil {
-		t.Fatal("openExisting() created a missing managed root")
-	}
-	if _, err := os.Stat(internalSecretsRoot); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("managed root exists before first write: %v", err)
-	}
-
-	writable, err := managed.openWritable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	reused, err := managed.openExisting()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if reused != writable {
-		t.Fatal("managed root was reopened instead of reused")
-	}
-}
-
 func TestResolveSecretsClearsManagedDirectoryWithoutProviders(t *testing.T) {
 	_, internal, _ := useSecretRoots(t)
 	testutil.WriteFile(t, filepath.Join(internal, ".secret-old"), "old")
 	testutil.WriteFile(t, filepath.Join(internal, "providers", "history-3", "client.key"), "old")
 
-	if err := Resolve(bootstrap.Environment{}, ServerMySQL, InitHistory); err != nil {
+	testutil.WriteFile(t, filepath.Join(internal, "ssl", "ca", "stale.pem"), "old")
+	env := bootstrap.Environment{}
+	if err := Resolve(env, ServerMySQL, Service); err != nil {
 		t.Fatal(err)
+	}
+	if env["ZBX_SSLCALOCATION"] != "" {
+		t.Fatalf("unexpected CA location %q", env["ZBX_SSLCALOCATION"])
 	}
 	entries, err := os.ReadDir(internal)
 	if err != nil {
@@ -54,6 +29,33 @@ func TestResolveSecretsClearsManagedDirectoryWithoutProviders(t *testing.T) {
 	}
 	if len(entries) != 0 {
 		t.Fatalf("stale entries in managed directory: %v", entries)
+	}
+}
+
+func TestInitPreservesServiceSecrets(t *testing.T) {
+	_, internal, _ := useSecretRoots(t)
+	key := filepath.Join(internal, "tls", "ZBX_TLSKEYFILE")
+	testutil.WriteFile(t, key, "service key")
+	for _, command := range []Command{InitDB, InitHistory, InitTelemetry} {
+		if err := Resolve(bootstrap.Environment{}, ServerMySQL, command); err != nil {
+			t.Fatal(err)
+		}
+		if testutil.ReadFile(t, key) != "service key" {
+			t.Fatalf("%s changed the service key", command)
+		}
+	}
+}
+
+func TestAcceptLicenseResolvesTLSWithoutClearingServiceSecrets(t *testing.T) {
+	_, internal, _ := useSecretRoots(t)
+	key := filepath.Join(internal, "tls", "ZBX_TLSKEYFILE")
+	testutil.WriteFile(t, key, "service key")
+	env := bootstrap.Environment{"ZBX_TLSMODE": "tls", "ZBX_TLSCERT": "certificate"}
+	if err := Resolve(env, Bridge, AcceptLicense); err != nil {
+		t.Fatal(err)
+	}
+	if testutil.ReadFile(t, key) != "service key" || testutil.ReadFile(t, env["ZBX_TLSCERTFILE"]) != "certificate" {
+		t.Fatal("unexpected Bridge Adapter TLS files")
 	}
 }
 

@@ -32,6 +32,13 @@ var Telemetry = &Parameter{
 	defaults:      telemetryDefaults,
 }
 
+// UsesVault reports whether schema initialization needs Vault credentials.
+func UsesVault(raw string) bool {
+	fields, _ := decodeObject(raw) // ConfigsToPrepare reports malformed providers.
+	path, _ := fields["vault_path"].(string)
+	return path != ""
+}
+
 // The frontend needs explicit ssl_verify_peer to select the CA directory.
 func telemetryDefaults(fields map[string]any) {
 	if rawURL, _ := fields["url"].(string); !strings.HasPrefix(strings.ToLower(rawURL), "https://") {

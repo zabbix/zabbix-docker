@@ -13,7 +13,7 @@ import (
 const (
 	bridgeAdapterBinary      = "/usr/sbin/zabbix_bridge_adapter"
 	allowedMethodsConfigFile = "zabbix_bridge_adapter_allowed_methods.conf"
-	acceptLicenseCommand     = "accept-license"
+	acceptLicenseCommand     = string(secrets.AcceptLicense)
 )
 
 func licenseCommand(env bootstrap.Environment) ([]string, error) {
@@ -63,7 +63,8 @@ func entrypoint(env bootstrap.Environment, args []string) error {
 		if err != nil {
 			return err
 		}
-		if err := secrets.Resolve(env, secrets.Bridge, secrets.Service); err != nil {
+		// The adapter validates its TLS configuration before accepting the EULA.
+		if err := secrets.Resolve(env, secrets.Bridge, secrets.AcceptLicense); err != nil {
 			return err
 		}
 		bootstrap.LogInfo("** Accepting EULA version %q", strings.TrimSpace(env["ZBX_EULAVERSION"]))

@@ -151,10 +151,11 @@ func (db *DB) waitForConnectionContext(ctx context.Context, user, password strin
 			bootstrap.LogInfo("**** PostgreSQL connection failed: %v. Waiting %s...", err, reconnectInterval)
 		},
 	}, func() error {
-		// The Zabbix user may only be allowed to connect to its own database,
-		// so both candidates are tried before the attempt counts as failed.
+		// The Zabbix database may not exist yet, while the user may only be
+		// allowed to connect to it, so both candidates are tried before the
+		// attempt counts as failed.
 		var lastErr error
-		for _, dbName := range []string{user, db.name} {
+		for _, dbName := range []string{"postgres", db.name} {
 			opened, err := db.connect(ctx, dbName, user, password)
 			if err == nil {
 				sess = opened

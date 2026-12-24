@@ -8,17 +8,53 @@ import (
 	"strings"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
-	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/secrets"
 )
 
-var providerSecretDefinitions = secrets.ProviderDefinitions()
+// SecretDefinition maps a secret source suffix to a provider field.
+type SecretDefinition struct {
+	Suffix        string
+	Field         string
+	LocationField string
+	File          bool
+}
+
+// SecretDefinitions lists the supported provider credentials and TLS inputs.
+var SecretDefinitions = []SecretDefinition{
+	{Suffix: "_USERNAME", Field: "username"},
+	{Suffix: "_PASSWORD", Field: "password"},
+	{Suffix: "_SSL_KEY_PASSWORD", Field: "ssl_key_password"},
+	{Suffix: "_SSL_CERT", Field: "ssl_cert_file", File: true},
+	{Suffix: "_SSL_KEY", Field: "ssl_key_file", File: true},
+	{Suffix: "_SSL_CA", Field: "ssl_ca_file", LocationField: "ssl_ca_location", File: true},
+}
+
+// FileSuffix returns the environment suffix for a file containing the secret.
+func (s SecretDefinition) FileSuffix() string {
+	if s.File {
+		return s.Suffix + "FILE"
+	}
+	return s.Suffix + "_FILE"
+}
+
+// decodeJSON decodes a provider object or list.
+// Single quotes are accepted for compatibility with existing image configuration.
+func decodeJSON(raw string) (any, error) {
+	var value any
+	if err := json.Unmarshal([]byte(raw), &value); err == nil {
+		return value, nil
+	}
+	if err := json.Unmarshal([]byte(strings.ReplaceAll(raw, "'", `"`)), &value); err != nil {
+		return nil, fmt.Errorf("invalid provider JSON: %w", err)
+	}
+	return value, nil
+}
 
 var tlsFiles = providerTLSFiles()
 
 func providerTLSFiles() []string {
 	var fields []string
-	for _, secret := range providerSecretDefinitions {
-		if secret.Kind == secrets.ProviderFile && secret.LocationField == "" {
+	for _, secret := range SecretDefinitions {
+		if secret.File && secret.LocationField == "" {
 			fields = append(fields, secret.Field)
 		}
 	}
@@ -67,28 +103,11 @@ func decodeList(raw string) ([]map[string]any, error) {
 	}
 }
 
-// Single quotes are accepted for compatibility with existing image configuration.
-func decodeJSON(raw string) (any, error) {
-	var value any
-	if err := json.Unmarshal([]byte(raw), &value); err == nil {
-		return value, nil
-	}
-	if err := json.Unmarshal([]byte(strings.ReplaceAll(raw, "'", `"`)), &value); err != nil {
-		return nil, fmt.Errorf("invalid provider JSON: %w", err)
-	}
-	return value, nil
-}
-
-func secretConfigured(env bootstrap.Environment, name string) bool {
-	_, configured := env[name]
-	return configured
-}
-
 func hasSecrets(env bootstrap.Environment, name string) bool {
-	for _, secret := range providerSecretDefinitions {
+	for _, secret := range SecretDefinitions {
 		variable := name + secret.Suffix
-		if secret.Kind == secrets.ProviderValue {
-			if secretConfigured(env, variable) {
+		if !secret.File {
+			if _, configured := env[variable]; configured {
 				return true
 			}
 			continue
@@ -106,27 +125,20 @@ func hasSecrets(env bootstrap.Environment, name string) bool {
 
 // Separate credential variables override credentials in JSON.
 func applySecrets(env bootstrap.Environment, name string, fields map[string]any) error {
-	for _, secret := range providerSecretDefinitions {
+	for _, secret := range SecretDefinitions {
 		variable := name + secret.Suffix
-		if secret.Kind == secrets.ProviderValue {
-			if secretConfigured(env, variable) {
+		if !secret.File {
+			if _, configured := env[variable]; configured {
 				fields[secret.Field] = env[variable]
 			}
 			continue
 		}
-		fileVariable := variable + "FILE"
-		path := env[fileVariable]
-		field := secret.Field
-		value := path
-		location := ""
-		if secret.LocationField != "" {
-			location = env[variable+"LOCATION"]
-			if location != "" {
-				field = secret.LocationField
-				value = location
-			}
+		fileVariable := name + secret.FileSuffix()
+		field, value := secret.Field, env[fileVariable]
+		if location := env[variable+"LOCATION"]; secret.LocationField != "" && location != "" {
+			field, value = secret.LocationField, location
 		}
-		if path == "" && location == "" {
+		if value == "" {
 			continue
 		}
 		if _, exists := fields[field]; exists {
@@ -138,16 +150,23 @@ func applySecrets(env bootstrap.Environment, name string, fields map[string]any)
 }
 
 func deleteSecrets(env bootstrap.Environment, name string) {
-	for _, secret := range providerSecretDefinitions {
+	for _, secret := range SecretDefinitions {
 		variable := name + secret.Suffix
 		delete(env, variable)
-		if secret.Kind == secrets.ProviderValue {
-			delete(env, variable+"_FILE")
-			continue
+		delete(env, name+secret.FileSuffix())
+		if secret.File {
+			delete(env, variable+"LOCATION")
 		}
-		delete(env, variable+"FILE")
-		delete(env, variable+"LOCATION")
 	}
+}
+
+func legacyTLSVariable(provider, field string, value any) (string, error) {
+	if err := validateFilePath(value, field); err != nil {
+		return "", fmt.Errorf("%s: %w", provider, err)
+	}
+	variable := provider + "_" + strings.ToUpper(strings.TrimSuffix(field, "_file")) + "FILE"
+	bootstrap.LogWarn("%s field %s is deprecated; use %s", provider, field, variable)
+	return variable, nil
 }
 
 func validateFilePath(value any, field string) error {

@@ -27,18 +27,23 @@ type Configuration struct {
 
 // NewConfiguration validates provider indices. JSON and secrets are decoded on demand.
 func NewConfiguration(env bootstrap.Environment, param *Parameter) (*Configuration, error) {
-	names, err := param.indexedNames(env)
+	names, err := param.IndexedNames(env)
 	if err != nil {
 		return nil, err
 	}
 	return &Configuration{env: env, param: param, names: names, decoded: make(map[string]ProviderConfig)}, nil
 }
 
+// HasSchema reports whether the provider participates in schema initialization.
+func HasSchema(env bootstrap.Environment, name string) bool {
+	return strings.TrimSpace(env[name+schemaSuffix]) != ""
+}
+
 // ConfigsToPrepare decodes only providers with a non-empty _SCHEMA.
 func (c *Configuration) ConfigsToPrepare() ([]ProviderConfig, error) {
 	var configs []ProviderConfig
 	for _, name := range c.names {
-		if strings.TrimSpace(c.env[name+schemaSuffix]) == "" {
+		if !HasSchema(c.env, name) {
 			continue
 		}
 		if !looksLikeJSONObject(c.env[name]) {

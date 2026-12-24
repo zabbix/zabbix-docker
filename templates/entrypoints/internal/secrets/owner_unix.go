@@ -16,6 +16,12 @@ func ChownGenerated(username string) error {
 	if os.Getuid() != 0 || username == "" {
 		return nil
 	}
+	managed := &managedSecrets{}
+	defer managed.close()
+	root, err := managed.openExisting()
+	if err != nil || root == nil {
+		return err
+	}
 	account, err := user.Lookup(username)
 	if err != nil {
 		return fmt.Errorf("look up generated-secret owner %q: %w", username, err)
@@ -27,15 +33,6 @@ func ChownGenerated(username string) error {
 	gid, err := strconv.Atoi(account.Gid)
 	if err != nil {
 		return fmt.Errorf("parse gid for %q: %w", username, err)
-	}
-	managed := &managedSecrets{}
-	defer managed.close()
-	root, err := managed.openExisting()
-	if err != nil {
-		return err
-	}
-	if root == nil {
-		return nil
 	}
 	if err := chownGeneratedSecretTree(root, uid, gid); err != nil {
 		return fmt.Errorf("change generated secret tree owner: %w", err)

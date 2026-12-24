@@ -26,7 +26,13 @@ repos:
           )
 
       - id: check-yaml
+        exclude: ^examples/[^/]+/compose(\.[^/]+)?\.yaml$
         args: [--allow-multiple-documents]
+
+      - id: check-yaml
+        name: Check Compose overlays with custom YAML tags
+        files: ^examples/[^/]+/compose(\.[^/]+)?\.yaml$
+        args: [--unsafe]
 
       - id: check-symlinks
       - id: check-added-large-files

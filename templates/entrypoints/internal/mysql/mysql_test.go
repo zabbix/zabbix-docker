@@ -181,6 +181,11 @@ func TestConfigureCredentials(t *testing.T) {
 			wantUser: "zabbix", wantPassword: "zabbix",
 		},
 		{
+			name:          "explicit empty MySQL password",
+			env:           bootstrap.Environment{"MYSQL_USER": "demo", "MYSQL_PASSWORD": ""},
+			wantAdminUser: "demo", wantUser: "demo", wantPassword: "",
+		},
+		{
 			name: "empty MySQL admin password",
 			env: bootstrap.Environment{
 				"MYSQL_ALLOW_EMPTY_PASSWORD": "true", "MYSQL_ROOT_USER": "admin",
