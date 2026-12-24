@@ -6,10 +6,11 @@ import (
 	"strings"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/secrets"
 )
 
 // Match the longest suffix first: _PASSWORD also matches _SSL_KEY_PASSWORD.
-var secretSuffixes = bootstrap.ProviderSecretSuffixes()
+var secretSuffixes = secrets.ProviderSuffixes()
 
 // indexedNames returns consecutive provider names and checks that credentials
 // are attached to a provider.

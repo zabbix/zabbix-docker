@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/secrets"
 )
 
 func TestTelemetryNativeConfiguration(t *testing.T) {
@@ -42,7 +43,7 @@ func TestTelemetryNativeConfiguration(t *testing.T) {
 		}
 	}
 	for _, secret := range providerSecretDefinitions {
-		if secret.Kind != bootstrap.ProviderValueSecret {
+		if secret.Kind != secrets.ProviderValue {
 			continue
 		}
 		if _, exists := env["ZBX_TELEMETRYPROVIDER_0"+secret.Suffix]; exists {

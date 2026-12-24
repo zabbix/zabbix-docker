@@ -111,7 +111,7 @@ func TestPrepareServiceRejectsEmptyAllowedMethod(t *testing.T) {
 	}
 }
 
-func TestPrepareLicenseAcceptance(t *testing.T) {
+func TestLicenseCommand(t *testing.T) {
 	for _, test := range []struct {
 		name      string
 		version   string
@@ -125,12 +125,13 @@ func TestPrepareLicenseAcceptance(t *testing.T) {
 		{name: "blank version", version: " \t", wantErr: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			command, err := prepareLicenseAcceptance(bootstrap.Environment{
-				"ZBX_EULAVERSION": test.version,
-				"ZABBIX_CONF_DIR": test.configDir,
+			command, err := licenseCommand(bootstrap.Environment{
+				"ZBX_EULAVERSION":         test.version,
+				"ZABBIX_CONF_DIR":         test.configDir,
+				"ZBX_ALLOWEDAPIMETHODS_1": "host.get",
 			})
 			if (err != nil) != test.wantErr {
-				t.Fatalf("prepareLicenseAcceptance() error = %v, wantErr = %v", err, test.wantErr)
+				t.Fatalf("licenseCommand() error = %v, wantErr = %v", err, test.wantErr)
 			}
 			if test.wantErr {
 				return
@@ -157,34 +158,9 @@ func TestEntrypointRequiresVersionBeforePreparingConfiguration(t *testing.T) {
 	}
 }
 
-func TestAcceptLicenseSkipsAllowedMethods(t *testing.T) {
-	env := bootstrap.Environment{
-		"ZABBIX_CONF_DIR":         t.TempDir(),
-		"ZBX_EULAVERSION":         "2026-09-29",
-		"ZBX_ALLOWEDAPIMETHODS_1": "host.get",
-	}
-	if _, err := prepareLicenseAcceptance(env); err != nil {
-		t.Fatal(err)
-	}
-	if _, exists := env["ZABBIX_CONF_DIR"]; exists {
-		t.Error("private environment was not cleared")
-	}
-}
-
 func TestAcceptLicenseRejectsExtraArguments(t *testing.T) {
 	err := entrypoint(bootstrap.Environment{"ZBX_EULAVERSION": "2026-09-29"}, []string{acceptLicenseCommand, "--version", "another-version"})
 	testutil.CheckError(t, err, "usage: accept-license")
-}
-
-func TestAcceptLicenseValidatesTLSInputs(t *testing.T) {
-	env := bootstrap.Environment{
-		"ZBX_EULAVERSION": "2026-09-29",
-		"ZBX_TLSMODE":     "mtls",
-		"ZBX_TLSCA":       "inline CA",
-		"ZBX_TLSCAFILE":   "/etc/zabbix/ca.pem",
-	}
-	err := entrypoint(env, []string{acceptLicenseCommand})
-	testutil.CheckError(t, err, "both variables ZBX_TLSCA and ZBX_TLSCAFILE are set")
 }
 
 func TestNativeLicenseCommandValidatesAllowedMethods(t *testing.T) {

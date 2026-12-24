@@ -1,5 +1,5 @@
 //go:build windows
 
-package bootstrap
+package secrets
 
 func rehashDirectory(string) error { return nil }

@@ -12,6 +12,8 @@
 !templates/entrypoints/internal/config/**
 !templates/entrypoints/internal/hooks/
 !templates/entrypoints/internal/hooks/**
+!templates/entrypoints/internal/secrets/
+!templates/entrypoints/internal/secrets/**
 !templates/entrypoints/licenses/
 !templates/entrypoints/licenses/go-THIRD-PARTY-NOTICES.txt
 !templates/config/

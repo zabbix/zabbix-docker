@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/mysql"
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/secrets"
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/server"
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/storageinit"
 )
@@ -37,11 +38,11 @@ func prepareService(env bootstrap.Environment, db *mysql.DB) error {
 func main() {
 	entry := bootstrap.DBService(serverBinary,
 		func(env bootstrap.Environment) error { return prepareService(env, mysql.NewForBackend(env)) },
-		bootstrap.WithInitDBSecrets(bootstrap.SecretsServerMySQL,
+		secrets.WithDBInit(secrets.ServerMySQL,
 			func(env bootstrap.Environment) error { return prepareDB(env, mysql.NewForBackend(env)) }),
 	)
 	entry = bootstrap.StorageInitEntrypoint(entry,
-		bootstrap.WithHistoryInitSecrets(bootstrap.SecretsServerMySQL, storageinit.PrepareHistory),
-		bootstrap.WithTelemetryInitSecrets(bootstrap.SecretsServerMySQL, storageinit.PrepareTelemetry))
-	bootstrap.Main(bootstrap.WithResolvedSecrets(bootstrap.SecretsServerMySQL, serverBinary, entry))
+		secrets.WithHistoryInit(secrets.ServerMySQL, storageinit.PrepareHistory),
+		secrets.WithTelemetryInit(secrets.ServerMySQL, storageinit.PrepareTelemetry))
+	bootstrap.Main(secrets.WithService(secrets.ServerMySQL, serverBinary, entry))
 }

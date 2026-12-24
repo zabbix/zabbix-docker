@@ -29,7 +29,7 @@ func ResolveServiceDBTLS(env Environment) DBTLSConfig {
 
 // ResolveFrontendDBTLS resolves database TLS file names for frontend images.
 func ResolveFrontendDBTLS(env Environment) DBTLSConfig {
-	if !envEnabled(env["ZBX_DB_ENCRYPTION"]) {
+	if !env.Enabled("ZBX_DB_ENCRYPTION") {
 		return DBTLSConfig{}
 	}
 
@@ -37,7 +37,7 @@ func ResolveFrontendDBTLS(env Environment) DBTLSConfig {
 	mode := "required"
 	if env[envDBTLSCAFile] != "" {
 		mode = "verify_ca"
-		if envEnabled(env["ZBX_DB_VERIFY_HOST"]) {
+		if env.Enabled("ZBX_DB_VERIFY_HOST") {
 			mode = "verify_full"
 		}
 	}

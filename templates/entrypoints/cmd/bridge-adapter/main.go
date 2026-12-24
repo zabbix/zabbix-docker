@@ -7,6 +7,7 @@ import (
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/config"
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/secrets"
 )
 
 const (
@@ -15,27 +16,17 @@ const (
 	acceptLicenseCommand     = "accept-license"
 )
 
-func prepareLicenseAcceptance(env bootstrap.Environment) ([]string, error) {
+func licenseCommand(env bootstrap.Environment) ([]string, error) {
 	version := strings.TrimSpace(env["ZBX_EULAVERSION"])
 	if version == "" {
 		return nil, fmt.Errorf("accept-license: set ZBX_EULAVERSION to the reviewed bundled EULA version; no license has been accepted")
 	}
 
-	// The Adapter validates its configuration before accepting the EULA.
-	if err := bootstrap.ResolveSecrets(env, bootstrap.SecretsBridge, bootstrap.SecretsService); err != nil {
-		return nil, err
-	}
-
 	configDir := env.ValueOrDefaultNonEmpty("ZABBIX_CONF_DIR", "/etc/zabbix")
-	command := []string{
+	return []string{
 		bridgeAdapterBinary, "-c", filepath.Join(configDir, "zabbix_bridge_adapter.conf"),
 		"license", "accept", "--non-interactive", "--version", version,
-	}
-	bootstrap.ClearPrivateEnv(env)
-	bootstrap.LogInfo("** Accepting EULA version %q", version)
-	bootstrap.LogInfo("** Executing: %q", command)
-
-	return command, nil
+	}, nil
 }
 
 func prepareService(env bootstrap.Environment, runtimePath string) error {
@@ -68,10 +59,16 @@ func entrypoint(env bootstrap.Environment, args []string) error {
 		if len(args) != 1 {
 			return fmt.Errorf("usage: accept-license (set ZBX_EULAVERSION in the environment)")
 		}
-		command, err := prepareLicenseAcceptance(env)
+		command, err := licenseCommand(env)
 		if err != nil {
 			return err
 		}
+		if err := secrets.Resolve(env, secrets.Bridge, secrets.Service); err != nil {
+			return err
+		}
+		bootstrap.LogInfo("** Accepting EULA version %q", strings.TrimSpace(env["ZBX_EULAVERSION"]))
+		bootstrap.ClearPrivateEnv(env)
+		bootstrap.LogInfo("** Executing: %q", command)
 		return bootstrap.Execute(command, env)
 	}
 
@@ -82,5 +79,5 @@ func entrypoint(env bootstrap.Environment, args []string) error {
 }
 
 func main() {
-	bootstrap.Main(bootstrap.WithResolvedSecrets(bootstrap.SecretsBridge, bridgeAdapterBinary, entrypoint))
+	bootstrap.Main(secrets.WithService(secrets.Bridge, bridgeAdapterBinary, entrypoint))
 }

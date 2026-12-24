@@ -5,6 +5,7 @@ import (
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/config"
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/secrets"
 )
 
 const mcpServerBinary = "/usr/sbin/zabbix_mcp_server"
@@ -34,5 +35,5 @@ func main() {
 	entry := bootstrap.Service(mcpServerBinary, func(env bootstrap.Environment) error {
 		return prepareService(env, "/tmp/zabbix_mcp_server_tool_access.conf")
 	})
-	bootstrap.Main(bootstrap.WithResolvedSecrets(bootstrap.SecretsMCPServer, mcpServerBinary, entry))
+	bootstrap.Main(secrets.WithService(secrets.MCPServer, mcpServerBinary, entry))
 }

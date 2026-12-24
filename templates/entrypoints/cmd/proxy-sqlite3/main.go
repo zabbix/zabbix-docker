@@ -7,6 +7,7 @@ import (
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/proxy"
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/secrets"
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/sqlite"
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/storageinit"
 )
@@ -47,6 +48,6 @@ func prepareService(env bootstrap.Environment) error {
 func main() {
 	entry := bootstrap.Service(proxyBinary, prepareService)
 	entry = bootstrap.StorageInitEntrypoint(entry, nil,
-		bootstrap.WithTelemetryInitSecrets(bootstrap.SecretsProxySQLite, storageinit.PrepareTelemetry))
-	bootstrap.Main(bootstrap.WithResolvedSecrets(bootstrap.SecretsProxySQLite, proxyBinary, entry))
+		secrets.WithTelemetryInit(secrets.ProxySQLite, storageinit.PrepareTelemetry))
+	bootstrap.Main(secrets.WithService(secrets.ProxySQLite, proxyBinary, entry))
 }

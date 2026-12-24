@@ -78,6 +78,16 @@ func (env Environment) ValueOrDefaultNonEmpty(name, defaultValue string) string 
 	return defaultValue
 }
 
+// Enabled reports whether the variable is set to 1, true, yes or on.
+func (env Environment) Enabled(name string) bool {
+	switch strings.ToLower(strings.TrimSpace(env[name])) {
+	case "1", "true", "yes", "on":
+		return true
+	default:
+		return false
+	}
+}
+
 // RequiredHomeDir returns the Zabbix home directory,
 // verifying that it exists.
 func RequiredHomeDir(env Environment) (string, error) {

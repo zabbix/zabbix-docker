@@ -14,13 +14,6 @@ import (
 // file is missing.
 var ErrMissingSymlinkSource = errors.New("symlink source does not exist")
 
-const (
-	// SecretsDir is where container runtimes mount secret files.
-	SecretsDir = "/run/secrets"
-	// WebCertsDir is the deprecated relative-path base for web SSO and Vault files.
-	WebCertsDir = "/etc/zabbix/web/certs"
-)
-
 // ResolveFile cleans an absolute path and resolves a relative path in
 // defaultDir. Relative paths cannot escape defaultDir.
 func ResolveFile(value, defaultDir string) (string, error) {

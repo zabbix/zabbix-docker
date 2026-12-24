@@ -1,4 +1,4 @@
-package bootstrap
+package secrets
 
 import (
 	"crypto/rand"
@@ -8,9 +8,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
 )
 
-func normalizeSecretAlias(env Environment, alias secretAlias) error {
+func normalizeSecretAlias(env bootstrap.Environment, alias secretAlias) error {
 	legacy := env[alias.legacy]
 	canonical := env[alias.canonical]
 	if legacy == "" {
@@ -22,17 +24,17 @@ func normalizeSecretAlias(env Environment, alias secretAlias) error {
 			return fmt.Errorf("%s and %s specify different values; remove deprecated variable %s",
 				alias.legacy, alias.canonical, alias.legacy)
 		}
-		LogWarn("%s is deprecated and ignored because %s is set to the same value", alias.legacy, alias.canonical)
+		bootstrap.LogWarn("%s is deprecated and ignored because %s is set to the same value", alias.legacy, alias.canonical)
 		delete(env, alias.legacy)
 		return nil
 	}
 	env[alias.canonical] = legacy
-	LogWarn("%s is deprecated; use %s", alias.legacy, alias.canonical)
+	bootstrap.LogWarn("%s is deprecated; use %s", alias.legacy, alias.canonical)
 	delete(env, alias.legacy)
 	return nil
 }
 
-func resolveFileSecret(managed *managedSecrets, env Environment, spec fileSecretSpec) error {
+func resolveFileSecret(managed *managedSecrets, env bootstrap.Environment, spec fileSecretSpec) error {
 	inline := env[spec.inline]
 	path := env[spec.file]
 	delete(env, spec.inline)
@@ -45,15 +47,19 @@ func resolveFileSecret(managed *managedSecrets, env Environment, spec fileSecret
 	}
 
 	if inline != "" {
-		managedPath := filepath.Join(internalSecretsRoot, filepath.FromSlash(spec.category), spec.file)
+		managedPath := filepath.Join(filepath.FromSlash(spec.category), spec.file)
 		if err := managed.writeSecret(managedPath, []byte(inline)); err != nil {
 			return fmt.Errorf("write %s: %w", spec.file, err)
 		}
-		env[spec.file] = managedPath
+		env[spec.file] = filepath.Join(internalSecretsRoot, managedPath)
 		return nil
 	}
 
-	resolved, err := locateSecret(spec.file, path, spec.category, spec.standard, spec.legacyDir)
+	base := filepath.Join(externalSecretsRoot, filepath.FromSlash(spec.category))
+	if spec.location != "" {
+		base = env.ValueOrDefaultNonEmpty(spec.location, base)
+	}
+	resolved, err := locateSecret(spec.file, path, base, spec.category == "database", spec.legacyDir)
 	if err != nil {
 		return err
 	}
@@ -61,7 +67,7 @@ func resolveFileSecret(managed *managedSecrets, env Environment, spec fileSecret
 	return nil
 }
 
-func resolveValueSecret(env Environment, spec valueSecretSpec) error {
+func resolveValueSecret(env bootstrap.Environment, spec valueSecretSpec) error {
 	fileName := spec.name + "_FILE"
 	value := env[spec.name]
 	path := env[fileName]
@@ -78,7 +84,7 @@ func resolveValueSecret(env Environment, spec valueSecretSpec) error {
 		return nil
 	}
 
-	resolved, err := locateSecret(fileName, path, spec.category, true, "")
+	resolved, err := locateSecret(fileName, path, filepath.Join(externalSecretsRoot, filepath.FromSlash(spec.category)), true, "")
 	if err != nil {
 		return err
 	}
@@ -92,7 +98,7 @@ func resolveValueSecret(env Environment, spec valueSecretSpec) error {
 	return nil
 }
 
-func locateSecret(variable, path, category string, standard bool, legacyDir string) (string, error) {
+func locateSecret(variable, path, newBase string, standard bool, legacyDir string) (string, error) {
 	if filepath.IsAbs(path) {
 		return filepath.Clean(path), nil
 	}
@@ -100,7 +106,6 @@ func locateSecret(variable, path, category string, standard bool, legacyDir stri
 		return "", fmt.Errorf("%s: relative path %q escapes its secret directory", variable, path)
 	}
 
-	newBase := filepath.Join(externalSecretsRoot, filepath.FromSlash(category))
 	newPath := filepath.Join(newBase, path)
 	if standard {
 		standardPath := filepath.Join(dockerSecretsRoot, path)
@@ -116,7 +121,7 @@ func locateSecret(variable, path, category string, standard bool, legacyDir stri
 		}
 		if standardExists {
 			if newExists {
-				LogWarn("%s exists in both %s and %s; using standard Docker secret %s", variable, standardPath, newPath, standardPath)
+				bootstrap.LogWarn("%s exists in both %s and %s; using standard Docker secret %s", variable, standardPath, newPath, standardPath)
 			}
 			return standardPath, nil
 		}
@@ -148,7 +153,7 @@ func locateSecret(variable, path, category string, standard bool, legacyDir stri
 		return newPath, nil
 	}
 	if legacyExists {
-		LogWarn("%s resolved from deprecated location %s. Please migrate to %s", variable, legacyPath, newPath)
+		bootstrap.LogWarn("%s resolved from deprecated location %s. Please migrate to %s", variable, legacyPath, newPath)
 		return legacyPath, nil
 	}
 	if legacyPath == "" {
@@ -157,14 +162,14 @@ func locateSecret(variable, path, category string, standard bool, legacyDir stri
 	return "", fmt.Errorf("%s: secret file %q was not found (checked %q and %q)", variable, path, newPath, legacyPath)
 }
 
-// ResolveExternalSecretFile resolves a file secret from the current external
+// ResolveExternalFile resolves a file secret from the current external
 // secrets hierarchy. Relative paths must name an existing regular file within
 // the requested category; absolute paths are preserved as user-managed paths.
-func ResolveExternalSecretFile(variable, path, category string) (string, error) {
-	return locateSecret(variable, path, category, false, "")
+func ResolveExternalFile(variable, path, category string) (string, error) {
+	return locateSecret(variable, path, filepath.Join(externalSecretsRoot, filepath.FromSlash(category)), false, "")
 }
 
-func prepareVaultTLSFiles(managed *managedSecrets, env Environment) error {
+func prepareVaultTLSFiles(managed *managedSecrets, env bootstrap.Environment) error {
 	for _, file := range vaultTLSFileDefinitions {
 		if err := prepareVaultTLSFile(managed, env, file.file, file.location, file.category); err != nil {
 			return err
@@ -173,7 +178,7 @@ func prepareVaultTLSFiles(managed *managedSecrets, env Environment) error {
 	return nil
 }
 
-func prepareVaultTLSFile(managed *managedSecrets, env Environment, fileName, locationName, category string) error {
+func prepareVaultTLSFile(managed *managedSecrets, env bootstrap.Environment, fileName, locationName, category string) error {
 	path := env[fileName]
 	if path == "" {
 		return nil
@@ -184,28 +189,39 @@ func prepareVaultTLSFile(managed *managedSecrets, env Environment, fileName, loc
 		return nil
 	}
 
-	target := filepath.Join(internalSecretsRoot, filepath.FromSlash(category))
+	paths, err := directorySources(location)
+	if err != nil {
+		return err
+	}
+	target := filepath.FromSlash(category)
 	extras := []secretFile{{name: fileName, path: path}}
-	if err := managed.prepareDirectory(location, target, extras); err != nil {
+	if err := managed.prepareDirectory(paths, target, extras); err != nil {
 		return fmt.Errorf("%s: %w", fileName, err)
 	}
 
-	env[fileName] = filepath.Join(target, fileName)
-	env[locationName] = target
+	env[locationName] = filepath.Join(internalSecretsRoot, target)
+	env[fileName] = filepath.Join(env[locationName], fileName)
 	return nil
+}
+
+func relativeTLSFile(env bootstrap.Environment, file, location string) (string, error) {
+	relative, err := filepath.Rel(env[location], env[file])
+	if err != nil || !filepath.IsLocal(relative) {
+		return "", fmt.Errorf("%s path %q is outside %s %q", file, env[file], location, env[location])
+	}
+	return relative, nil
 }
 
 // SetVaultTLSFileNames converts resolved paths to the file names expected by
 // the native server and proxy configuration.
-func SetVaultTLSFileNames(env Environment) error {
+func SetVaultTLSFileNames(env bootstrap.Environment) error {
 	for _, file := range vaultTLSFileDefinitions {
-		path := env[file.file]
-		if path == "" {
+		if env[file.file] == "" {
 			continue
 		}
-		relative, err := filepath.Rel(env[file.location], path)
-		if err != nil || !filepath.IsLocal(relative) {
-			return fmt.Errorf("%s path %q is outside %s %q", file.file, path, file.location, env[file.location])
+		relative, err := relativeTLSFile(env, file.file, file.location)
+		if err != nil {
+			return err
 		}
 		env[file.file] = filepath.ToSlash(relative)
 	}
@@ -217,15 +233,16 @@ type secretFile struct {
 	path string
 }
 
-func (managed *managedSecrets) prepareDirectory(source, target string, extras []secretFile) error {
-	paths, err := directorySources(source, extras)
-	if err != nil {
-		return err
+func (managed *managedSecrets) prepareDirectory(paths map[string]string, target string, extras []secretFile) error {
+	for _, file := range extras {
+		if previous, exists := paths[file.name]; exists {
+			return fmt.Errorf("file name %q is supplied by both %q and %q", file.name, previous, file.path)
+		}
+		paths[file.name] = file.path
 	}
-
 	for name, path := range paths {
 		destination := filepath.Join(target, name)
-		if path == destination && RegularFile(path) {
+		if path == filepath.Join(internalSecretsRoot, destination) && bootstrap.RegularFile(path) {
 			continue
 		}
 		data, err := os.ReadFile(path)
@@ -239,14 +256,8 @@ func (managed *managedSecrets) prepareDirectory(source, target string, extras []
 	return nil
 }
 
-func directorySources(source string, extras []secretFile) (map[string]string, error) {
-	paths := make(map[string]string, len(extras))
-	for _, file := range extras {
-		if previous, exists := paths[file.name]; exists {
-			return nil, fmt.Errorf("file name %q is supplied by both %q and %q", file.name, previous, file.path)
-		}
-		paths[file.name] = file.path
-	}
+func directorySources(source string) (map[string]string, error) {
+	paths := make(map[string]string)
 	if source == "" {
 		return paths, nil
 	}
@@ -257,26 +268,18 @@ func directorySources(source string, extras []secretFile) (map[string]string, er
 	}
 	for _, entry := range entries {
 		name := entry.Name()
-		path := filepath.Join(source, name)
-		if previous, exists := paths[name]; exists {
-			return nil, fmt.Errorf("file name %q is supplied by both %q and %q", name, path, previous)
-		}
 		regular, err := regularFileWithin(source, name)
 		if err != nil {
 			return nil, err
 		}
 		if regular {
-			paths[name] = path
+			paths[name] = filepath.Join(source, name)
 		}
 	}
 	return paths, nil
 }
 
-func (managed *managedSecrets) writeSecret(path string, data []byte) error {
-	relative, err := managedRelativePath(path)
-	if err != nil {
-		return err
-	}
+func (managed *managedSecrets) writeSecret(relative string, data []byte) error {
 	root, err := managed.openWritable()
 	if err != nil {
 		return err
@@ -367,22 +370,6 @@ func (managed *managedSecrets) close() {
 		managed.root.Close()
 		managed.root = nil
 	}
-}
-
-func managedRelativePath(path string) (string, error) {
-	absoluteRoot, err := filepath.Abs(internalSecretsRoot)
-	if err != nil {
-		return "", err
-	}
-	absolutePath, err := filepath.Abs(path)
-	if err != nil {
-		return "", err
-	}
-	relative, err := filepath.Rel(absoluteRoot, absolutePath)
-	if err != nil || !filepath.IsLocal(relative) {
-		return "", fmt.Errorf("generated secret path %q escapes %q", path, internalSecretsRoot)
-	}
-	return relative, nil
 }
 
 func writableSecretDirError(dir string, err error) error {

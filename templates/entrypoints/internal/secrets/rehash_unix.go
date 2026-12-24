@@ -1,6 +1,6 @@
 //go:build !windows
 
-package bootstrap
+package secrets
 
 import (
 	"io"
