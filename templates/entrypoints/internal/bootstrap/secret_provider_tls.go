@@ -1,9 +1,6 @@
 package bootstrap
 
 import (
-	"errors"
-	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 )
@@ -35,60 +32,15 @@ func prepareHistoryProviderTLSFiles(managed *managedSecrets, env Environment, fi
 
 func prepareHistoryProviderFileGroup(managed *managedSecrets, env Environment, location, category, extension string,
 	specs []fileSecretSpec) error {
-	type content struct {
-		data   []byte
-		source string
-	}
-
 	sourceDir := env[location]
 	targetDir := filepath.Join(internalSecretsRoot, filepath.FromSlash(category))
-	contents := make(map[string]content)
-
-	entries, err := os.ReadDir(sourceDir)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("read TLS source directory %q: %w", sourceDir, err)
-	}
-	for _, entry := range entries {
-		if filepath.Clean(sourceDir) == filepath.Clean(targetDir) && strings.HasPrefix(entry.Name(), "ZBX_HISTORYPROVIDER_") {
-			continue
-		}
-		regular, err := regularFileWithin(sourceDir, entry.Name())
-		if err != nil {
-			return err
-		}
-		if !regular {
-			continue
-		}
-		path := filepath.Join(sourceDir, entry.Name())
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return fmt.Errorf("read TLS file %q: %w", path, err)
-		}
-		contents[entry.Name()] = content{data: data, source: path}
-	}
-
-	outputNames := make(map[string]string, len(specs))
+	extras := make([]secretFile, 0, len(specs))
 	for _, spec := range specs {
 		path := env[spec.file]
-		name := generatedProviderFileName(spec.file, path, extension)
-		if previous, exists := contents[name]; exists {
-			return fmt.Errorf("TLS file name %q is supplied by both %q and %q", name, previous.source, path)
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return fmt.Errorf("%s: read secret file %q: %w", spec.file, path, err)
-		}
-		contents[name] = content{data: data, source: path}
-		outputNames[spec.file] = name
+		extras = append(extras, secretFile{name: generatedProviderFileName(spec.file, path, extension), path: path})
 	}
-
-	if err := managed.removeTree(targetDir); err != nil {
+	if err := managed.prepareDirectory(sourceDir, targetDir, extras); err != nil {
 		return err
-	}
-	for name, file := range contents {
-		if err := managed.writeSecret(filepath.Join(targetDir, name), file.data); err != nil {
-			return err
-		}
 	}
 
 	for _, file := range vaultTLSFileDefinitions {
@@ -100,8 +52,8 @@ func prepareHistoryProviderFileGroup(managed *managedSecrets, env Environment, l
 			env[file.file] = filepath.Join(targetDir, relative)
 		}
 	}
-	for file, name := range outputNames {
-		env[file] = name
+	for i, spec := range specs {
+		env[spec.file] = extras[i].name
 	}
 	env[location] = targetDir
 	return nil

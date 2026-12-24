@@ -265,16 +265,12 @@ func prepareVaultTLSFile(managed *managedSecrets, env Environment, fileName, loc
 		return nil
 	}
 
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return fmt.Errorf("%s: read secret file %q: %w", fileName, path, err)
-	}
-	if err := prepareVaultTLSDirectory(managed, target, location, fileName, data); err != nil {
+	extras := []secretFile{{name: fileName, path: path}}
+	if err := managed.prepareDirectory(location, target, extras); err != nil {
 		return fmt.Errorf("%s: %w", fileName, err)
 	}
 
-	managedPath := filepath.Join(target, fileName)
-	env[fileName] = managedPath
+	env[fileName] = filepath.Join(target, fileName)
 	env[locationName] = target
 	return nil
 }
@@ -296,34 +292,73 @@ func SetVaultTLSFileNames(env Environment) error {
 	return nil
 }
 
-func prepareVaultTLSDirectory(managed *managedSecrets, target, source, vaultFile string, data []byte) error {
+type secretFile struct {
+	name string
+	path string
+}
+
+func (managed *managedSecrets) prepareDirectory(source, target string, extras []secretFile) error {
+	paths, err := directorySources(source, target, extras)
+	if err != nil {
+		return err
+	}
+
+	// Inline secrets and files from a previous step can already be in target.
+	contents := make(map[string][]byte, len(paths))
+	for name, path := range paths {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return fmt.Errorf("read secret file %q: %w", path, err)
+		}
+		contents[name] = data
+	}
+
 	if err := managed.removeTree(target); err != nil {
 		return err
 	}
+	for name, data := range contents {
+		if err := managed.writeSecret(filepath.Join(target, name), data); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func directorySources(source, target string, extras []secretFile) (map[string]string, error) {
+	paths := make(map[string]string, len(extras))
+	for _, file := range extras {
+		if previous, exists := paths[file.name]; exists {
+			return nil, fmt.Errorf("file name %q is supplied by both %q and %q", file.name, previous, file.path)
+		}
+		paths[file.name] = file.path
+	}
+	if source == "" {
+		return paths, nil
+	}
+
 	entries, err := os.ReadDir(source)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("read SSL file directory %q: %w", source, err)
+		return nil, fmt.Errorf("read secret directory %q: %w", source, err)
 	}
+	sameDir := filepath.Clean(source) == filepath.Clean(target)
 	for _, entry := range entries {
-		if entry.Name() == vaultFile {
-			return fmt.Errorf("generated file %q conflicts with %q", filepath.Join(target, vaultFile), filepath.Join(source, vaultFile))
-		}
-		regular, err := regularFileWithin(source, entry.Name())
-		if err != nil {
-			return err
-		}
-		if !regular {
+		name := entry.Name()
+		if sameDir && (strings.HasPrefix(name, "ZBX_HISTORYPROVIDER_") || !entry.Type().IsRegular()) {
 			continue
 		}
-		fileData, err := os.ReadFile(filepath.Join(source, entry.Name()))
-		if err != nil {
-			return fmt.Errorf("read SSL file %q: %w", filepath.Join(source, entry.Name()), err)
+		path := filepath.Join(source, name)
+		if previous, exists := paths[name]; exists {
+			return nil, fmt.Errorf("file name %q is supplied by both %q and %q", name, path, previous)
 		}
-		if err := managed.writeSecret(filepath.Join(target, entry.Name()), fileData); err != nil {
-			return err
+		regular, err := regularFileWithin(source, name)
+		if err != nil {
+			return nil, err
+		}
+		if regular {
+			paths[name] = path
 		}
 	}
-	return managed.writeSecret(filepath.Join(target, vaultFile), data)
+	return paths, nil
 }
 
 func (managed *managedSecrets) writeSecret(path string, data []byte) error {
