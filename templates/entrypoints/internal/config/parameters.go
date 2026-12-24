@@ -34,15 +34,7 @@ func MergeParameterValues(configPath, param, rawValue string) error {
 		return rewriteParameter(configPath, param, nil, false)
 	}
 
-	parts := strings.Split(value, ",")
-	values := make([]string, 0, len(parts))
-	for _, part := range parts {
-		if part != "" {
-			values = append(values, part)
-		}
-	}
-
-	return rewriteParameter(configPath, param, values, true)
+	return rewriteParameter(configPath, param, strings.Split(value, ","), true)
 }
 
 // SetParameter sets a single-value parameter in the configuration file.
