@@ -345,8 +345,10 @@ func TestHistoryProviderTLSKeepsVaultFilesInSharedLocations(t *testing.T) {
 		"ZABBIX_USER_HOME_DIR":               t.TempDir(),
 		"ZBX_VAULT":                          "CyberArk",
 		"ZBX_VAULTTLSCERTFILE":               "vault.pem",
+		"ZBX_VAULTTLSKEY":                    "vault key",
 		"ZBX_HISTORYPROVIDER_0":              `{"provider":"clickhouse","url":"https://clickhouse:8443","db":"zabbix"}`,
 		"ZBX_HISTORYPROVIDER_0_SSL_CERTFILE": "client.pem",
+		"ZBX_HISTORYPROVIDER_0_SSL_KEY":      "history key",
 	}
 	if err := ResolveSecrets(env, SecretsServerMySQL, SecretsService); err != nil {
 		t.Fatal(err)
@@ -357,6 +359,13 @@ func TestHistoryProviderTLSKeepsVaultFilesInSharedLocations(t *testing.T) {
 	}
 	if env["ZBX_VAULTTLSCERTFILE"] != filepath.Join(wantLocation, "vault.pem") {
 		t.Fatalf("ZBX_VAULTTLSCERTFILE=%q", env["ZBX_VAULTTLSCERTFILE"])
+	}
+	if got := testutil.ReadFile(t, env["ZBX_VAULTTLSKEYFILE"]); got != "vault key" {
+		t.Fatal("history provider setup replaced the Vault key")
+	}
+	historyKey := filepath.Join(env["ZBX_SSLKEYLOCATION"], env["ZBX_HISTORYPROVIDER_0_SSL_KEYFILE"])
+	if got := testutil.ReadFile(t, historyKey); got != "history key" {
+		t.Fatal("missing or incorrect history provider key")
 	}
 	if err := SetVaultTLSFileNames(env); err != nil {
 		t.Fatal(err)

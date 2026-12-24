@@ -28,20 +28,15 @@ func resolveSharedTLSDirectories(env Environment) error {
 	return nil
 }
 
-type managedCAFile struct {
-	name string
-	path string
-}
-
 func resolveGlobalCA(managed *managedSecrets, env Environment, files []fileSecretSpec) error {
-	var extras []managedCAFile
+	var extras []secretFile
 	var historySpecs []fileSecretSpec
 	for _, spec := range files {
 		if !strings.HasPrefix(spec.inline, "ZBX_HISTORYPROVIDER_") || !strings.HasSuffix(spec.inline, "_SSL_CA") {
 			continue
 		}
 		if path := env[spec.file]; path != "" {
-			extras = append(extras, managedCAFile{
+			extras = append(extras, secretFile{
 				name: generatedProviderCAFileName(spec.file, path),
 				path: path,
 			})
@@ -74,7 +69,7 @@ func resolveGlobalCA(managed *managedSecrets, env Environment, files []fileSecre
 		delete(env, "ZBX_SSLCALOCATION")
 		return managed.removeTree(target)
 	}
-	if err := prepareManagedCADir(managed, target, source, extras); err != nil {
+	if err := prepareManagedCADir(managed, source, target, extras); err != nil {
 		return err
 	}
 	for _, spec := range historySpecs {
@@ -99,7 +94,7 @@ func resolveWebAPMCA(managed *managedSecrets, env Environment) error {
 		return managed.removeTree(filepath.Join(internalSecretsRoot, "apm", "ca"))
 	}
 	target := filepath.Join(internalSecretsRoot, "apm", "ca")
-	if err := prepareManagedCADir(managed, target, current, nil); err != nil {
+	if err := prepareManagedCADir(managed, current, target, nil); err != nil {
 		return err
 	}
 	env["ZBX_APM_CA_LOCATION"] = target
@@ -116,8 +111,8 @@ func resolveProviderCAs(managed *managedSecrets, env Environment, files []fileSe
 			continue
 		}
 		target := filepath.Join(internalSecretsRoot, filepath.FromSlash(spec.category), "ca")
-		extra := []managedCAFile{{name: generatedProviderCAFileName(spec.file, path), path: path}}
-		if err := prepareManagedCADir(managed, target, "", extra); err != nil {
+		extra := []secretFile{{name: generatedProviderCAFileName(spec.file, path), path: path}}
+		if err := prepareManagedCADir(managed, "", target, extra); err != nil {
 			return fmt.Errorf("%s: %w", spec.file, err)
 		}
 		env[strings.TrimSuffix(spec.file, "FILE")+"LOCATION"] = target
@@ -125,62 +120,9 @@ func resolveProviderCAs(managed *managedSecrets, env Environment, files []fileSe
 	return nil
 }
 
-func prepareManagedCADir(managed *managedSecrets, target, sourceDir string, files []managedCAFile) error {
-	type content struct {
-		data   []byte
-		source string
-	}
-	contents := make(map[string]content)
-	copyOne := func(name, source string) error {
-		if source == "" || name == "" {
-			return nil
-		}
-		if previous, exists := contents[name]; exists {
-			return fmt.Errorf("CA file name %q is supplied by both %q and %q", name, previous.source, source)
-		}
-		data, err := os.ReadFile(source)
-		if err != nil {
-			return fmt.Errorf("read CA file %q: %w", source, err)
-		}
-		contents[name] = content{data: data, source: source}
-		return nil
-	}
-	if sourceDir != "" {
-		entries, err := os.ReadDir(sourceDir)
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("read CA source directory %q: %w", sourceDir, err)
-		}
-		for _, entry := range entries {
-			if filepath.Clean(sourceDir) == filepath.Clean(target) {
-				if strings.HasPrefix(entry.Name(), "ZBX_HISTORYPROVIDER_") || !entry.Type().IsRegular() {
-					continue
-				}
-			}
-			path := filepath.Join(sourceDir, entry.Name())
-			regular, err := regularFileWithin(sourceDir, entry.Name())
-			if err != nil {
-				return err
-			}
-			if regular {
-				if err := copyOne(entry.Name(), path); err != nil {
-					return err
-				}
-			}
-		}
-	}
-	for _, file := range files {
-		if err := copyOne(file.name, file.path); err != nil {
-			return err
-		}
-	}
-
-	if err := managed.removeTree(target); err != nil {
+func prepareManagedCADir(managed *managedSecrets, source, target string, extras []secretFile) error {
+	if err := managed.prepareDirectory(source, target, extras); err != nil {
 		return err
-	}
-	for name, file := range contents {
-		if err := managed.writeSecret(filepath.Join(target, name), file.data); err != nil {
-			return err
-		}
 	}
 	if err := rehashDirectory(target); err != nil {
 		return fmt.Errorf("rehash CA directory %q: %w", target, err)
