@@ -12,7 +12,7 @@ var toolAccessRuleParamByPrefix = map[string]string{
 // ConfigureToolAccessRules restores the runtime file from the read-only template
 // and replaces its tool access rules only when indexed environment rules are set.
 func ConfigureToolAccessRules(env bootstrap.Environment, templatePath, runtimePath string) error {
-	rules, err := collectIndexedParams(env, toolAccessRuleParamByPrefix, true)
+	rules, err := collectIndexedParams(env, toolAccessRuleParamByPrefix)
 	if err != nil {
 		return err
 	}

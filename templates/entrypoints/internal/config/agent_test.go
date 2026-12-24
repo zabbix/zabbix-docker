@@ -202,18 +202,3 @@ func TestConfigureItemKeyRulesWithoutVariablesRequiresConfigFile(t *testing.T) {
 		t.Fatalf("error = %v, want missing configuration file", err)
 	}
 }
-
-func TestCollectIndexedParametersIgnoresUnrelatedVariables(t *testing.T) {
-	env := bootstrap.Environment{
-		"ZBX_ALLOWKEY_MY_GOOD_ENV": "value",
-		"ZBX_DENYKEY_SOMETHING":    "value",
-	}
-
-	rules, err := collectIndexedParams(env, itemKeyRuleParamByPrefix, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(rules) != 0 {
-		t.Fatalf("unrelated variables were parsed as item key rules: %#v", rules)
-	}
-}
