@@ -20,16 +20,22 @@ x-apm-demo-service: &apm-demo-service
 
 services:
   server-telemetry-init:
+    profiles: !reset []
     environment:
       <<: *telemetry-provider
       ZBX_TELEMETRYPROVIDER_0_SCHEMA: '{"create":true,"ttl":86400}'
     depends_on:
       clickhouse:
         condition: service_healthy
+        required: true
 
   zabbix-server:
     environment:
       <<: *telemetry-provider
+    depends_on:
+      server-telemetry-init:
+        condition: service_completed_successfully
+        required: true
 
   zabbix-proxy-sqlite3:
     profiles: !reset []
