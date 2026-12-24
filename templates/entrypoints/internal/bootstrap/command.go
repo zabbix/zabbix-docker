@@ -117,6 +117,9 @@ func DBService(binary string, prepare, initDB func(Environment) error) Entrypoin
 				return err
 			}
 		case InitDBCommand:
+			if len(command) != 1 {
+				return fmt.Errorf("%s takes no arguments", command[0])
+			}
 			return initDB(env)
 		}
 

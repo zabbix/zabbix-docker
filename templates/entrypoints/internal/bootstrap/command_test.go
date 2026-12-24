@@ -194,6 +194,11 @@ func TestDBServiceRunsInitOnly(t *testing.T) {
 	}
 }
 
+func TestDBServiceRejectsInitArguments(t *testing.T) {
+	err := DBService("component", nil, nil)(nil, []string{InitDBCommand, "extra"})
+	testutil.CheckError(t, err, "init_db_only takes no arguments")
+}
+
 func TestStorageInitEntrypointRouting(t *testing.T) {
 	for _, test := range []struct {
 		args             []string
