@@ -1,4 +1,4 @@
-package bootstrap
+package secrets
 
 import (
 	"os"
@@ -6,17 +6,18 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/testutil"
 )
 
 func TestSecretPlanDoesNotModifyEnvironment(t *testing.T) {
 	const variable = "ZBX_HISTORYPROVIDER_0_PASSWORD"
-	env := Environment{
+	env := bootstrap.Environment{
 		"ZBX_HISTORYPROVIDER_0": `{"provider":"clickhouse"}`,
 		variable:                "secret",
 		"ZABBIX_USER_HOME_DIR":  t.TempDir(),
 	}
-	if _, _, _, err := secretPlan(env, SecretsProxyMySQL, SecretsService); err != nil {
+	if _, err := secretPlan(env, ProxyMySQL, Service); err != nil {
 		t.Fatal(err)
 	}
 	if env[variable] != "secret" {
@@ -25,53 +26,30 @@ func TestSecretPlanDoesNotModifyEnvironment(t *testing.T) {
 }
 
 func TestResolveSecretsDropsUnsupportedProxyProviderSources(t *testing.T) {
-	_, _, _ = useSecretRoots(t)
+	useSecretRoots(t)
 	const variable = "ZBX_HISTORYPROVIDER_0_PASSWORD"
-	env := Environment{
+	env := bootstrap.Environment{
 		"ZBX_HISTORYPROVIDER_0": `{"provider":"clickhouse"}`,
 		variable:                "secret",
 		"ZABBIX_USER_HOME_DIR":  t.TempDir(),
 	}
-	if err := ResolveSecrets(env, SecretsProxyMySQL, SecretsInitDB); err != nil {
+	if err := Resolve(env, ProxyMySQL, InitDB); err != nil {
 		t.Fatal(err)
 	}
 	if _, exists := env[variable]; exists {
-		t.Fatalf("ResolveSecrets left unsupported %s", variable)
-	}
-}
-
-func TestTelemetryProviderUsesVaultParsesProviderJSON(t *testing.T) {
-	tests := []struct {
-		name string
-		raw  string
-		want bool
-	}{
-		{name: "vault path", raw: `{"provider":"clickhouse","vault_path":"secret/telemetry"}`, want: true},
-		{name: "single quotes", raw: `{'provider':'clickhouse','vault_path':'secret/telemetry'}`, want: true},
-		{name: "empty vault path", raw: `{"provider":"clickhouse","vault_path":""}`},
-		{name: "vault path in value", raw: `{"description":"vault_path"}`},
-		{name: "non-string vault path", raw: `{"vault_path":1}`},
-		{name: "invalid JSON", raw: `{"vault_path":`},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			env := Environment{"ZBX_TELEMETRYPROVIDER_0": test.raw}
-			if got := telemetryProviderUsesVault(env); got != test.want {
-				t.Fatalf("telemetryProviderUsesVault() = %t, want %t", got, test.want)
-			}
-		})
+		t.Fatalf("Resolve left unsupported %s", variable)
 	}
 }
 
 func TestSecretPlanDisablesLocalDatabaseCredentialsWithVault(t *testing.T) {
 	tests := []struct {
 		name      string
-		component SecretComponent
+		component Component
 		want      map[string]bool
 	}{
 		{
 			name:      "MySQL",
-			component: SecretsServerMySQL,
+			component: ServerMySQL,
 			want: map[string]bool{
 				"MYSQL_USER":          false,
 				"MYSQL_PASSWORD":      false,
@@ -81,7 +59,7 @@ func TestSecretPlanDisablesLocalDatabaseCredentialsWithVault(t *testing.T) {
 		},
 		{
 			name:      "PostgreSQL",
-			component: SecretsServerPgSQL,
+			component: ServerPgSQL,
 			want: map[string]bool{
 				"POSTGRES_USER":     false,
 				"POSTGRES_PASSWORD": false,
@@ -90,12 +68,12 @@ func TestSecretPlanDisablesLocalDatabaseCredentialsWithVault(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			env := Environment{"ZBX_VAULTDBPATH": "secret/database"}
-			_, values, _, err := secretPlan(env, test.component, SecretsInitDB)
+			env := bootstrap.Environment{"ZBX_VAULTDBPATH": "secret/database"}
+			p, err := secretPlan(env, test.component, InitDB)
 			if err != nil {
 				t.Fatal(err)
 			}
-			checkActiveSecrets(t, values, test.want)
+			checkActiveSecrets(t, p.values, test.want)
 		})
 	}
 }
@@ -117,23 +95,23 @@ func checkActiveSecrets(t *testing.T, values []valueSecretSpec, want map[string]
 func TestResolveSecretsIgnoresLocalDatabaseFilesWithVault(t *testing.T) {
 	tests := []struct {
 		name      string
-		component SecretComponent
+		component Component
 		file      string
 	}{
-		{name: "MySQL user", component: SecretsServerMySQL, file: "MYSQL_USER_FILE"},
-		{name: "MySQL password", component: SecretsServerMySQL, file: "MYSQL_PASSWORD_FILE"},
-		{name: "PostgreSQL user", component: SecretsServerPgSQL, file: "POSTGRES_USER_FILE"},
-		{name: "PostgreSQL password", component: SecretsServerPgSQL, file: "POSTGRES_PASSWORD_FILE"},
+		{name: "MySQL user", component: ServerMySQL, file: "MYSQL_USER_FILE"},
+		{name: "MySQL password", component: ServerMySQL, file: "MYSQL_PASSWORD_FILE"},
+		{name: "PostgreSQL user", component: ServerPgSQL, file: "POSTGRES_USER_FILE"},
+		{name: "PostgreSQL password", component: ServerPgSQL, file: "POSTGRES_PASSWORD_FILE"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			_, _, _ = useSecretRoots(t)
-			env := Environment{
+			useSecretRoots(t)
+			env := bootstrap.Environment{
 				"ZABBIX_USER_HOME_DIR": t.TempDir(),
 				"ZBX_VAULTDBPATH":      "secret/database",
 				test.file:              "missing",
 			}
-			if err := ResolveSecrets(env, test.component, SecretsInitDB); err != nil {
+			if err := Resolve(env, test.component, InitDB); err != nil {
 				t.Fatal(err)
 			}
 			if _, exists := env[test.file]; exists {
@@ -147,35 +125,35 @@ func TestResolveSecretsScopesHistoryProviderSecrets(t *testing.T) {
 	const provider = `{"provider":"clickhouse","url":"https://clickhouse:8443","db":"zabbix"}`
 	tests := []struct {
 		name      string
-		component SecretComponent
+		component Component
 		variable  string
 		wantError bool
 	}{
 		{
-			name: "web ignores TLS file", component: SecretsWebMySQL,
+			name: "web ignores TLS file", component: WebMySQL,
 			variable: "ZBX_HISTORYPROVIDER_0_SSL_CERTFILE",
 		},
 		{
-			name: "server validates TLS file", component: SecretsServerMySQL,
+			name: "server validates TLS file", component: ServerMySQL,
 			variable: "ZBX_HISTORYPROVIDER_0_SSL_CERTFILE", wantError: true,
 		},
 		{
-			name: "web validates username file", component: SecretsWebMySQL,
+			name: "web validates username file", component: WebMySQL,
 			variable: "ZBX_HISTORYPROVIDER_0_USERNAME_FILE", wantError: true,
 		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			_, _, _ = useSecretRoots(t)
-			env := Environment{
+			useSecretRoots(t)
+			env := bootstrap.Environment{
 				"ZABBIX_USER_HOME_DIR":  t.TempDir(),
 				"ZBX_HISTORYPROVIDER_0": provider,
 				test.variable:           "missing",
 			}
-			err := ResolveSecrets(env, test.component, SecretsService)
+			err := Resolve(env, test.component, Service)
 			if test.wantError {
 				if err == nil || !strings.Contains(err.Error(), test.variable) {
-					t.Fatalf("ResolveSecrets() error = %v, want %s context", err, test.variable)
+					t.Fatalf("Resolve() error = %v, want %s context", err, test.variable)
 				}
 				return
 			}
@@ -195,13 +173,13 @@ func TestResolveSecretsDiscardsProviderLocationInputs(t *testing.T) {
 		for _, secret := range []string{"CA", "CERT", "KEY"} {
 			variable := "ZBX_" + family + "PROVIDER_0_SSL_" + secret + "LOCATION"
 			t.Run(family+" "+secret, func(t *testing.T) {
-				_, _, _ = useSecretRoots(t)
-				env := Environment{
+				useSecretRoots(t)
+				env := bootstrap.Environment{
 					"ZABBIX_USER_HOME_DIR":         t.TempDir(),
 					"ZBX_" + family + "PROVIDER_0": provider,
 					variable:                       "/user/supplied",
 				}
-				if err := ResolveSecrets(env, SecretsServerMySQL, SecretsService); err != nil {
+				if err := Resolve(env, ServerMySQL, Service); err != nil {
 					t.Fatal(err)
 				}
 				if _, exists := env[variable]; exists {
@@ -213,20 +191,20 @@ func TestResolveSecretsDiscardsProviderLocationInputs(t *testing.T) {
 }
 
 func TestResolveSecretsGeneratesTelemetryProviderCALocation(t *testing.T) {
-	for name, component := range map[string]SecretComponent{
-		"server": SecretsServerMySQL,
-		"proxy":  SecretsProxyMySQL,
+	for name, component := range map[string]Component{
+		"server": ServerMySQL,
+		"proxy":  ProxyMySQL,
 	} {
 		t.Run(name, func(t *testing.T) {
 			external, internal, _ := useSecretRoots(t)
 			testutil.WriteFile(t, filepath.Join(external, "providers", "telemetry-0", "ca.pem"), "certificate")
-			env := Environment{
+			env := bootstrap.Environment{
 				"ZABBIX_USER_HOME_DIR":                   t.TempDir(),
 				"ZBX_TELEMETRYPROVIDER_0":                `{"provider":"clickhouse","url":"https://clickhouse:8443","db":"zabbix"}`,
 				"ZBX_TELEMETRYPROVIDER_0_SSL_CAFILE":     "ca.pem",
 				"ZBX_TELEMETRYPROVIDER_0_SSL_CALOCATION": "/user/supplied",
 			}
-			if err := ResolveSecrets(env, component, SecretsService); err != nil {
+			if err := Resolve(env, component, Service); err != nil {
 				t.Fatal(err)
 			}
 			want := filepath.Join(internal, "providers", "telemetry-0", "ca")
@@ -239,12 +217,12 @@ func TestResolveSecretsGeneratesTelemetryProviderCALocation(t *testing.T) {
 
 func TestResolveSecretsNamesInlineTelemetryCAForRehash(t *testing.T) {
 	_, internal, _ := useSecretRoots(t)
-	env := Environment{
+	env := bootstrap.Environment{
 		"ZABBIX_USER_HOME_DIR":           t.TempDir(),
 		"ZBX_TELEMETRYPROVIDER_0":        `{"provider":"clickhouse","url":"https://clickhouse:8443","db":"zabbix"}`,
 		"ZBX_TELEMETRYPROVIDER_0_SSL_CA": "certificate",
 	}
-	if err := ResolveSecrets(env, SecretsProxyMySQL, SecretsService); err != nil {
+	if err := Resolve(env, ProxyMySQL, Service); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(internal, "providers", "telemetry-0", "ca", "ZBX_TELEMETRYPROVIDER_0_SSL_CAFILE.pem")
@@ -257,12 +235,12 @@ func TestResolveSecretsKeepsWebTelemetryCAAsFile(t *testing.T) {
 	external, internal, _ := useSecretRoots(t)
 	path := filepath.Join(external, "providers", "telemetry-0", "ca.pem")
 	testutil.WriteFile(t, path, "certificate")
-	env := Environment{
+	env := bootstrap.Environment{
 		"ZABBIX_USER_HOME_DIR":               t.TempDir(),
 		"ZBX_TELEMETRYPROVIDER_0":            `{"provider":"clickhouse","url":"https://clickhouse:8443","db":"zabbix"}`,
 		"ZBX_TELEMETRYPROVIDER_0_SSL_CAFILE": "ca.pem",
 	}
-	if err := ResolveSecrets(env, SecretsWebMySQL, SecretsService); err != nil {
+	if err := Resolve(env, WebMySQL, Service); err != nil {
 		t.Fatal(err)
 	}
 	if env["ZBX_TELEMETRYPROVIDER_0_SSL_CAFILE"] != path {
@@ -282,7 +260,7 @@ func TestResolveSecretsUsesGlobalLocationsForHistoryProviderTLS(t *testing.T) {
 	testutil.WriteFile(t, filepath.Join(providerDir, "ca.pem"), "ca")
 	testutil.WriteFile(t, filepath.Join(providerDir, "client.pem"), "certificate")
 	testutil.WriteFile(t, filepath.Join(providerDir, "client.key"), "key")
-	env := Environment{
+	env := bootstrap.Environment{
 		"ZABBIX_USER_HOME_DIR":                   t.TempDir(),
 		"ZBX_HISTORYPROVIDER_0":                  `{"provider":"clickhouse","url":"https://clickhouse:8443","db":"zabbix"}`,
 		"ZBX_HISTORYPROVIDER_0_SSL_CAFILE":       "ca.pem",
@@ -292,7 +270,7 @@ func TestResolveSecretsUsesGlobalLocationsForHistoryProviderTLS(t *testing.T) {
 		"ZBX_HISTORYPROVIDER_0_SSL_CERTLOCATION": "/user/certs",
 		"ZBX_HISTORYPROVIDER_0_SSL_KEYLOCATION":  "/user/keys",
 	}
-	if err := ResolveSecrets(env, SecretsServerMySQL, SecretsService); err != nil {
+	if err := Resolve(env, ServerMySQL, Service); err != nil {
 		t.Fatal(err)
 	}
 
@@ -337,28 +315,62 @@ func TestResolveSecretsUsesGlobalLocationsForHistoryProviderTLS(t *testing.T) {
 	}
 }
 
+func TestBridgeRejectsConflictingCAInputs(t *testing.T) {
+	useSecretRoots(t)
+	env := bootstrap.Environment{
+		"ZBX_TLSMODE":   "mtls",
+		"ZBX_TLSCA":     "inline CA",
+		"ZBX_TLSCAFILE": "/etc/zabbix/ca.pem",
+	}
+	testutil.CheckError(t, Resolve(env, Bridge, Service), "both variables ZBX_TLSCA and ZBX_TLSCAFILE are set")
+}
+
+func TestInitValidatesOnlySelectedProviderIndices(t *testing.T) {
+	useSecretRoots(t)
+	for _, test := range []struct {
+		command Command
+		invalid string
+	}{
+		{InitHistory, "ZBX_TELEMETRYPROVIDER_bad"},
+		{InitTelemetry, "ZBX_HISTORYPROVIDER_bad"},
+	} {
+		env := bootstrap.Environment{test.invalid: "{}"}
+		if err := Resolve(env, ServerMySQL, test.command); err != nil {
+			t.Errorf("%s checked unrelated provider: %v", test.command, err)
+		}
+		if err := Resolve(env, ServerMySQL, Service); err == nil {
+			t.Errorf("service accepted %s", test.invalid)
+		}
+	}
+}
+
 func TestHistoryProviderTLSKeepsVaultFilesInSharedLocations(t *testing.T) {
 	external, internal, _ := useSecretRoots(t)
-	testutil.WriteFile(t, filepath.Join(external, "ssl", "certs", "vault.pem"), "vault")
+	testutil.WriteFile(t, filepath.Join(external, "ssl", "certs", "team", "vault.pem"), "vault")
 	testutil.WriteFile(t, filepath.Join(external, "providers", "history-0", "client.pem"), "history")
-	env := Environment{
+	env := bootstrap.Environment{
 		"ZABBIX_USER_HOME_DIR":               t.TempDir(),
 		"ZBX_VAULT":                          "CyberArk",
-		"ZBX_VAULTTLSCERTFILE":               "vault.pem",
+		"ZBX_SSLCERTLOCATION":                filepath.Join(external, "ssl", "certs"),
+		"ZBX_SSLKEYLOCATION":                 filepath.Join(external, "ssl", "keys"),
+		"ZBX_VAULTTLSCERTFILE":               "team/vault.pem",
 		"ZBX_VAULTTLSKEY":                    "vault key",
 		"ZBX_HISTORYPROVIDER_0":              `{"provider":"clickhouse","url":"https://clickhouse:8443","db":"zabbix"}`,
 		"ZBX_HISTORYPROVIDER_0_SSL_CERTFILE": "client.pem",
 		"ZBX_HISTORYPROVIDER_0_SSL_KEY":      "history key",
 	}
-	if err := ResolveSecrets(env, SecretsServerMySQL, SecretsService); err != nil {
+	if err := Resolve(env, ServerMySQL, Service); err != nil {
 		t.Fatal(err)
 	}
 	wantLocation := filepath.Join(internal, "ssl", "certs")
 	if env["ZBX_SSLCERTLOCATION"] != wantLocation {
 		t.Fatalf("ZBX_SSLCERTLOCATION=%q, want %q", env["ZBX_SSLCERTLOCATION"], wantLocation)
 	}
-	if env["ZBX_VAULTTLSCERTFILE"] != filepath.Join(wantLocation, "vault.pem") {
+	if env["ZBX_VAULTTLSCERTFILE"] != filepath.Join(wantLocation, "team", "vault.pem") {
 		t.Fatalf("ZBX_VAULTTLSCERTFILE=%q", env["ZBX_VAULTTLSCERTFILE"])
+	}
+	if got := testutil.ReadFile(t, env["ZBX_VAULTTLSCERTFILE"]); got != "vault" {
+		t.Fatal("history provider setup replaced the Vault certificate")
 	}
 	if got := testutil.ReadFile(t, env["ZBX_VAULTTLSKEYFILE"]); got != "vault key" {
 		t.Fatal("history provider setup replaced the Vault key")
@@ -370,7 +382,7 @@ func TestHistoryProviderTLSKeepsVaultFilesInSharedLocations(t *testing.T) {
 	if err := SetVaultTLSFileNames(env); err != nil {
 		t.Fatal(err)
 	}
-	if env["ZBX_VAULTTLSCERTFILE"] != "vault.pem" {
+	if env["ZBX_VAULTTLSCERTFILE"] != "team/vault.pem" {
 		t.Fatalf("native Vault certificate=%q, want file name", env["ZBX_VAULTTLSCERTFILE"])
 	}
 }

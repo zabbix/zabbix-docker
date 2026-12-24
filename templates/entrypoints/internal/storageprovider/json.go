@@ -1,22 +1,24 @@
 package storageprovider
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
 	"strings"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/secrets"
 )
 
-var providerSecretDefinitions = bootstrap.ProviderSecretDefinitions()
+var providerSecretDefinitions = secrets.ProviderDefinitions()
 
 var tlsFiles = providerTLSFiles()
 
 func providerTLSFiles() []string {
 	var fields []string
 	for _, secret := range providerSecretDefinitions {
-		if secret.Kind == bootstrap.ProviderFileSecret && !secret.ManagedLocation {
+		if secret.Kind == secrets.ProviderFile && secret.LocationField == "" {
 			fields = append(fields, secret.Field)
 		}
 	}
@@ -67,8 +69,11 @@ func decodeList(raw string) ([]map[string]any, error) {
 
 // Single quotes are accepted for compatibility with existing image configuration.
 func decodeJSON(raw string) (any, error) {
-	value, err := bootstrap.DecodeJSON(raw)
-	if err != nil {
+	var value any
+	if err := json.Unmarshal([]byte(raw), &value); err == nil {
+		return value, nil
+	}
+	if err := json.Unmarshal([]byte(strings.ReplaceAll(raw, "'", `"`)), &value); err != nil {
 		return nil, fmt.Errorf("invalid provider JSON: %w", err)
 	}
 	return value, nil
@@ -82,14 +87,14 @@ func secretConfigured(env bootstrap.Environment, name string) bool {
 func hasSecrets(env bootstrap.Environment, name string) bool {
 	for _, secret := range providerSecretDefinitions {
 		variable := name + secret.Suffix
-		if secret.Kind == bootstrap.ProviderValueSecret {
+		if secret.Kind == secrets.ProviderValue {
 			if secretConfigured(env, variable) {
 				return true
 			}
 			continue
 		}
 		location := ""
-		if secret.ManagedLocation {
+		if secret.LocationField != "" {
 			location = env[variable+"LOCATION"]
 		}
 		if env[variable] != "" || env[variable+"FILE"] != "" || location != "" {
@@ -103,7 +108,7 @@ func hasSecrets(env bootstrap.Environment, name string) bool {
 func applySecrets(env bootstrap.Environment, name string, fields map[string]any) error {
 	for _, secret := range providerSecretDefinitions {
 		variable := name + secret.Suffix
-		if secret.Kind == bootstrap.ProviderValueSecret {
+		if secret.Kind == secrets.ProviderValue {
 			if secretConfigured(env, variable) {
 				fields[secret.Field] = env[variable]
 			}
@@ -114,7 +119,7 @@ func applySecrets(env bootstrap.Environment, name string, fields map[string]any)
 		field := secret.Field
 		value := path
 		location := ""
-		if secret.ManagedLocation {
+		if secret.LocationField != "" {
 			location = env[variable+"LOCATION"]
 			if location != "" {
 				field = secret.LocationField
@@ -136,7 +141,7 @@ func deleteSecrets(env bootstrap.Environment, name string) {
 	for _, secret := range providerSecretDefinitions {
 		variable := name + secret.Suffix
 		delete(env, variable)
-		if secret.Kind == bootstrap.ProviderValueSecret {
+		if secret.Kind == secrets.ProviderValue {
 			delete(env, variable+"_FILE")
 			continue
 		}

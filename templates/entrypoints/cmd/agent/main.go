@@ -6,6 +6,7 @@ import (
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/config"
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/hooks"
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/secrets"
 )
 
 func prepareService(env bootstrap.Environment) error {
@@ -51,5 +52,5 @@ func prepareService(env bootstrap.Environment) error {
 
 func main() {
 	entry := bootstrap.Service(agentBinary, prepareService)
-	bootstrap.Main(bootstrap.WithResolvedSecrets(bootstrap.SecretsAgent, agentBinary, entry))
+	bootstrap.Main(secrets.WithService(secrets.Agent, agentBinary, entry))
 }

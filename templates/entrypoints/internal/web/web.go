@@ -5,6 +5,7 @@ package web
 import (
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/hooks"
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/secrets"
 )
 
 // DB abstracts the frontend database backend, implemented by the
@@ -74,7 +75,7 @@ func Run(env bootstrap.Environment, db DB, opts Options, args []string) error {
 		env.SetDefaultNonEmpty("DAEMON_USER", "nginx")
 		env.SetDefaultNonEmpty("DAEMON_GROUP", "nginx")
 	}
-	if err := bootstrap.ChownGeneratedSecrets(env["DAEMON_USER"]); err != nil {
+	if err := secrets.ChownGenerated(env["DAEMON_USER"]); err != nil {
 		return err
 	}
 

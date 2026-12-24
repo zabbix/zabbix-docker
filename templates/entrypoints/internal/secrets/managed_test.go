@@ -1,4 +1,4 @@
-package bootstrap
+package secrets
 
 import (
 	"errors"
@@ -6,13 +6,12 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/testutil"
 )
 
 func TestManagedSecretsOpensRootLazilyOnce(t *testing.T) {
-	previous := internalSecretsRoot
-	internalSecretsRoot = filepath.Join(t.TempDir(), "internal")
-	t.Cleanup(func() { internalSecretsRoot = previous })
+	useSecretRoots(t)
 
 	managed := &managedSecrets{}
 	defer managed.close()
@@ -46,7 +45,7 @@ func TestResolveSecretsClearsManagedDirectoryWithoutProviders(t *testing.T) {
 	testutil.WriteFile(t, filepath.Join(internal, ".secret-old"), "old")
 	testutil.WriteFile(t, filepath.Join(internal, "providers", "history-3", "client.key"), "old")
 
-	if err := ResolveSecrets(Environment{}, SecretsServerMySQL, SecretsInitHistory); err != nil {
+	if err := Resolve(bootstrap.Environment{}, ServerMySQL, InitHistory); err != nil {
 		t.Fatal(err)
 	}
 	entries, err := os.ReadDir(internal)
@@ -59,24 +58,14 @@ func TestResolveSecretsClearsManagedDirectoryWithoutProviders(t *testing.T) {
 }
 
 func TestResolveSecretsWithExternalValueDoesNotCreateManagedRoot(t *testing.T) {
-	root := t.TempDir()
-	previousExternal, previousInternal, previousDocker := externalSecretsRoot, internalSecretsRoot, dockerSecretsRoot
-	externalSecretsRoot = filepath.Join(root, "external")
-	internalSecretsRoot = filepath.Join(root, "internal")
-	dockerSecretsRoot = filepath.Join(root, "docker")
-	t.Cleanup(func() {
-		externalSecretsRoot, internalSecretsRoot, dockerSecretsRoot = previousExternal, previousInternal, previousDocker
-	})
-	if err := os.MkdirAll(dockerSecretsRoot, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	testutil.WriteFile(t, filepath.Join(dockerSecretsRoot, "password"), "secret")
+	_, _, standard := useSecretRoots(t)
+	testutil.WriteFile(t, filepath.Join(standard, "password"), "secret")
 
-	env := Environment{
+	env := bootstrap.Environment{
 		"ZABBIX_USER_HOME_DIR": t.TempDir(),
 		"MYSQL_PASSWORD_FILE":  "password",
 	}
-	if err := ResolveSecrets(env, SecretsServerMySQL, SecretsInitDB); err != nil {
+	if err := Resolve(env, ServerMySQL, InitDB); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(internalSecretsRoot); !errors.Is(err, os.ErrNotExist) {

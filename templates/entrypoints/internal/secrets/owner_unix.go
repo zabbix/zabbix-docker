@@ -1,6 +1,6 @@
 //go:build !windows
 
-package bootstrap
+package secrets
 
 import (
 	"fmt"
@@ -10,9 +10,9 @@ import (
 	"strconv"
 )
 
-// ChownGeneratedSecrets transfers the generated secret tree to a service
+// ChownGenerated transfers the generated secret tree to a service
 // account when the entrypoint runs as root.
-func ChownGeneratedSecrets(username string) error {
+func ChownGenerated(username string) error {
 	if os.Getuid() != 0 || username == "" {
 		return nil
 	}

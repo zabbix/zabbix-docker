@@ -8,6 +8,7 @@ import (
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/config"
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/hooks"
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/secrets"
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/storageinit"
 )
 
@@ -53,7 +54,7 @@ func Prepare(env bootstrap.Environment) error {
 	if err := hooks.Run(env); err != nil {
 		return err
 	}
-	if err := bootstrap.SetVaultTLSFileNames(env); err != nil {
+	if err := secrets.SetVaultTLSFileNames(env); err != nil {
 		return err
 	}
 

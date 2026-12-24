@@ -83,7 +83,7 @@ jobs:
         run: >-
           go test -count=1
           ./cmd/agent ./cmd/agent2
-          ./internal/bootstrap ./internal/config ./internal/hooks
+          ./internal/bootstrap ./internal/config ./internal/hooks ./internal/secrets
 
       - name: Build agent entrypoints
         run: go build ./cmd/agent ./cmd/agent2

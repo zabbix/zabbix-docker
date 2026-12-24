@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/postgresql"
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/secrets"
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/server"
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/storageinit"
 )
@@ -39,11 +40,11 @@ func prepareService(env bootstrap.Environment, db *postgresql.DB) error {
 func main() {
 	entry := bootstrap.DBService(serverBinary,
 		func(env bootstrap.Environment) error { return prepareService(env, postgresql.NewForBackend(env)) },
-		bootstrap.WithInitDBSecrets(bootstrap.SecretsServerPgSQL,
+		secrets.WithDBInit(secrets.ServerPgSQL,
 			func(env bootstrap.Environment) error { return prepareDB(env, postgresql.NewForBackend(env)) }),
 	)
 	entry = bootstrap.StorageInitEntrypoint(entry,
-		bootstrap.WithHistoryInitSecrets(bootstrap.SecretsServerPgSQL, storageinit.PrepareHistory),
-		bootstrap.WithTelemetryInitSecrets(bootstrap.SecretsServerPgSQL, storageinit.PrepareTelemetry))
-	bootstrap.Main(bootstrap.WithResolvedSecrets(bootstrap.SecretsServerPgSQL, serverBinary, entry))
+		secrets.WithHistoryInit(secrets.ServerPgSQL, storageinit.PrepareHistory),
+		secrets.WithTelemetryInit(secrets.ServerPgSQL, storageinit.PrepareTelemetry))
+	bootstrap.Main(secrets.WithService(secrets.ServerPgSQL, serverBinary, entry))
 }

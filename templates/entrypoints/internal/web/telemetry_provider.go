@@ -2,6 +2,7 @@ package web
 
 import (
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/secrets"
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/storageprovider"
 )
 
@@ -16,7 +17,7 @@ func configureWebTelemetryProviders(env bootstrap.Environment) error {
 	for _, fields := range providers {
 		for field, category := range map[string]string{"ssl_cert_file": "ssl/certs", "ssl_key_file": "ssl/keys"} {
 			if value, _ := fields[field].(string); value != "" {
-				path, err := bootstrap.ResolveExternalSecretFile(field, value, category)
+				path, err := secrets.ResolveExternalFile(field, value, category)
 				if err != nil {
 					return err
 				}

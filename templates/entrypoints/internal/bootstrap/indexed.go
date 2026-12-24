@@ -19,7 +19,8 @@ func IndexedName(prefix string, index int) string {
 	return prefix + "_" + strconv.Itoa(index)
 }
 
-func parseIndexedNumber(value string) (int, bool) {
+// ParseIndexedNumber accepts non-negative decimal indices without leading zeros.
+func ParseIndexedNumber(value string) (int, bool) {
 	index, err := strconv.Atoi(value)
 
 	return index, err == nil && index >= 0 && strconv.Itoa(index) == value
@@ -48,7 +49,7 @@ func CollectIndexed(env Environment, prefixes []string, strict bool) ([]IndexedV
 			continue
 		}
 
-		index, valid := parseIndexedNumber(suffix)
+		index, valid := ParseIndexedNumber(suffix)
 		if !valid {
 			if strict {
 				return nil, fmt.Errorf("invalid indexed variable %s", name)
