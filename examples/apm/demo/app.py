@@ -11,8 +11,6 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from opentelemetry import metrics, trace
-from opentelemetry._logs import set_logger_provider
 from opentelemetry.exporter.otlp.proto.grpc._log_exporter import OTLPLogExporter
 from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import OTLPMetricExporter
 from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
@@ -50,16 +48,14 @@ def configure_telemetry(service_name):
     tracer_provider.add_span_processor(
         BatchSpanProcessor(OTLPSpanExporter(endpoint=OTLP_ENDPOINT, insecure=True))
     )
-    trace.set_tracer_provider(tracer_provider)
-    tracer = trace.get_tracer("zabbix.apm.demo")
+    tracer = tracer_provider.get_tracer("zabbix.apm.demo")
 
     metric_reader = PeriodicExportingMetricReader(
         OTLPMetricExporter(endpoint=OTLP_ENDPOINT, insecure=True),
         export_interval_millis=1000,
     )
     meter_provider = MeterProvider(resource=resource, metric_readers=[metric_reader])
-    metrics.set_meter_provider(meter_provider)
-    meter = metrics.get_meter("zabbix.apm.demo")
+    meter = meter_provider.get_meter("zabbix.apm.demo")
     request_duration = meter.create_histogram(
         "demo.http.server.request.duration",
         unit="ms",
@@ -69,7 +65,6 @@ def configure_telemetry(service_name):
     logger_provider.add_log_record_processor(
         BatchLogRecordProcessor(OTLPLogExporter(endpoint=OTLP_ENDPOINT, insecure=True))
     )
-    set_logger_provider(logger_provider)
     logger = logging.getLogger("zabbix.apm.demo")
     logger.addHandler(LoggingHandler(level=logging.INFO, logger_provider=logger_provider))
 
