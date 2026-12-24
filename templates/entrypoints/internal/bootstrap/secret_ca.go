@@ -60,15 +60,15 @@ func resolveGlobalCA(managed *managedSecrets, env Environment, files []fileSecre
 			return err
 		}
 	}
-	target := filepath.Join(internalSecretsRoot, "ssl", "ca")
 	used, err := directoryHasFiles(source)
 	if err != nil {
 		return err
 	}
 	if !used && len(extras) == 0 {
 		delete(env, "ZBX_SSLCALOCATION")
-		return managed.removeTree(target)
+		return nil
 	}
+	target := filepath.Join(internalSecretsRoot, "ssl", "ca")
 	if err := prepareManagedCADir(managed, source, target, extras); err != nil {
 		return err
 	}
@@ -91,7 +91,7 @@ func resolveWebAPMCA(managed *managedSecrets, env Environment) error {
 	}
 	if !currentUsed {
 		delete(env, "ZBX_APM_CA_LOCATION")
-		return managed.removeTree(filepath.Join(internalSecretsRoot, "apm", "ca"))
+		return nil
 	}
 	target := filepath.Join(internalSecretsRoot, "apm", "ca")
 	if err := prepareManagedCADir(managed, current, target, nil); err != nil {

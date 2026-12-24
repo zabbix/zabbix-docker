@@ -515,6 +515,9 @@ func TestResolveSecretsCopiesVaultTLSFilesOutsideSharedLocations(t *testing.T) {
 }
 
 func TestWithResolvedSecretsSkipsCustomCommands(t *testing.T) {
+	_, internal, _ := useSecretRoots(t)
+	secret := filepath.Join(internal, "tls", "key")
+	testutil.WriteFile(t, secret, "key")
 	for _, test := range []struct {
 		name      string
 		component SecretComponent
@@ -539,6 +542,9 @@ func TestWithResolvedSecretsSkipsCustomCommands(t *testing.T) {
 			}
 			if !called {
 				t.Fatal("custom command was not forwarded")
+			}
+			if !RegularFile(secret) {
+				t.Fatal("custom command removed a generated secret")
 			}
 		})
 	}

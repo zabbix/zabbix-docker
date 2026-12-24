@@ -41,6 +41,23 @@ func TestManagedSecretsOpensRootLazilyOnce(t *testing.T) {
 	}
 }
 
+func TestResolveSecretsClearsManagedDirectoryWithoutProviders(t *testing.T) {
+	_, internal, _ := useSecretRoots(t)
+	testutil.WriteFile(t, filepath.Join(internal, ".secret-old"), "old")
+	testutil.WriteFile(t, filepath.Join(internal, "providers", "history-3", "client.key"), "old")
+
+	if err := ResolveSecrets(Environment{}, SecretsServerMySQL, SecretsInitHistory); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(internal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("stale entries in managed directory: %v", entries)
+	}
+}
+
 func TestResolveSecretsWithExternalValueDoesNotCreateManagedRoot(t *testing.T) {
 	root := t.TempDir()
 	previousExternal, previousInternal, previousDocker := externalSecretsRoot, internalSecretsRoot, dockerSecretsRoot

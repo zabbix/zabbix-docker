@@ -4,85 +4,11 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 )
-
-func cleanupStaleProviderSecrets(managed *managedSecrets, component SecretComponent, command SecretCommand) error {
-	families := make([]string, 0, 2)
-	switch command {
-	case SecretsInitHistory:
-		families = append(families, "history")
-	case SecretsInitTelemetry:
-		families = append(families, "telemetry")
-	case SecretsService:
-		if isServer(component) || isWeb(component) {
-			families = append(families, "history", "telemetry")
-		} else if isProxy(component) {
-			families = append(families, "telemetry")
-		}
-	}
-	if len(families) == 0 {
-		return nil
-	}
-	root, err := managed.openExisting()
-	if err != nil {
-		return err
-	}
-	if root == nil {
-		return nil
-	}
-	providers, err := root.Open("providers")
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("open managed provider directory: %w", err)
-	}
-	entries, err := providers.ReadDir(-1)
-	providers.Close()
-	if err != nil {
-		return fmt.Errorf("read managed provider directory: %w", err)
-	}
-	for _, family := range families {
-		for _, provider := range entries {
-			if !provider.IsDir() || !strings.HasPrefix(provider.Name(), family+"-") {
-				continue
-			}
-			directory := filepath.Join("providers", provider.Name())
-			index := strings.TrimPrefix(provider.Name(), family+"-")
-			prefix := "ZBX_" + strings.ToUpper(family) + "PROVIDER_" + index
-			for _, secret := range providerSecretDefinitions {
-				if secret.Kind != ProviderFileSecret {
-					continue
-				}
-				if err := managed.removeSecretRelative(filepath.Join(directory, prefix+secret.Suffix+"FILE")); err != nil {
-					return err
-				}
-			}
-			caDir := filepath.Join(directory, "ca")
-			ca, readErr := root.Open(caDir)
-			if errors.Is(readErr, os.ErrNotExist) {
-				continue
-			}
-			if readErr != nil {
-				return fmt.Errorf("read stale provider CA directory %q: %w", caDir, readErr)
-			}
-			caEntries, readErr := ca.ReadDir(-1)
-			ca.Close()
-			if readErr != nil {
-				return fmt.Errorf("read stale provider CA directory %q: %w", caDir, readErr)
-			}
-			for _, entry := range caEntries {
-				if err := root.RemoveAll(filepath.Join(caDir, entry.Name())); err != nil {
-					return fmt.Errorf("remove stale provider CA entry %q: %w", entry.Name(), err)
-				}
-			}
-		}
-	}
-	return nil
-}
 
 func normalizeSecretAlias(env Environment, alias secretAlias) error {
 	legacy := env[alias.legacy]
@@ -109,12 +35,8 @@ func normalizeSecretAlias(env Environment, alias secretAlias) error {
 func resolveFileSecret(managed *managedSecrets, env Environment, spec fileSecretSpec) error {
 	inline := env[spec.inline]
 	path := env[spec.file]
-	managedPath := filepath.Join(internalSecretsRoot, filepath.FromSlash(spec.category), spec.file)
 	delete(env, spec.inline)
 	if !spec.active || (inline == "" && path == "") {
-		if err := managed.removeSecret(managedPath); err != nil {
-			return err
-		}
 		delete(env, spec.file)
 		return nil
 	}
@@ -123,6 +45,7 @@ func resolveFileSecret(managed *managedSecrets, env Environment, spec fileSecret
 	}
 
 	if inline != "" {
+		managedPath := filepath.Join(internalSecretsRoot, filepath.FromSlash(spec.category), spec.file)
 		if err := managed.writeSecret(managedPath, []byte(inline)); err != nil {
 			return fmt.Errorf("write %s: %w", spec.file, err)
 		}
@@ -252,19 +175,16 @@ func prepareVaultTLSFiles(managed *managedSecrets, env Environment) error {
 
 func prepareVaultTLSFile(managed *managedSecrets, env Environment, fileName, locationName, category string) error {
 	path := env[fileName]
-	target := filepath.Join(internalSecretsRoot, filepath.FromSlash(category))
 	if path == "" {
-		return managed.removeTree(target)
+		return nil
 	}
 
 	location := env[locationName]
 	if relative, err := filepath.Rel(location, path); err == nil && filepath.IsLocal(relative) {
-		if filepath.Clean(location) != filepath.Clean(target) {
-			return managed.removeTree(target)
-		}
 		return nil
 	}
 
+	target := filepath.Join(internalSecretsRoot, filepath.FromSlash(category))
 	extras := []secretFile{{name: fileName, path: path}}
 	if err := managed.prepareDirectory(location, target, extras); err != nil {
 		return fmt.Errorf("%s: %w", fileName, err)
@@ -298,33 +218,28 @@ type secretFile struct {
 }
 
 func (managed *managedSecrets) prepareDirectory(source, target string, extras []secretFile) error {
-	paths, err := directorySources(source, target, extras)
+	paths, err := directorySources(source, extras)
 	if err != nil {
 		return err
 	}
 
-	// Inline secrets and files from a previous step can already be in target.
-	contents := make(map[string][]byte, len(paths))
 	for name, path := range paths {
+		destination := filepath.Join(target, name)
+		if path == destination && RegularFile(path) {
+			continue
+		}
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return fmt.Errorf("read secret file %q: %w", path, err)
 		}
-		contents[name] = data
-	}
-
-	if err := managed.removeTree(target); err != nil {
-		return err
-	}
-	for name, data := range contents {
-		if err := managed.writeSecret(filepath.Join(target, name), data); err != nil {
+		if err := managed.writeSecret(destination, data); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func directorySources(source, target string, extras []secretFile) (map[string]string, error) {
+func directorySources(source string, extras []secretFile) (map[string]string, error) {
 	paths := make(map[string]string, len(extras))
 	for _, file := range extras {
 		if previous, exists := paths[file.name]; exists {
@@ -340,12 +255,8 @@ func directorySources(source, target string, extras []secretFile) (map[string]st
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("read secret directory %q: %w", source, err)
 	}
-	sameDir := filepath.Clean(source) == filepath.Clean(target)
 	for _, entry := range entries {
 		name := entry.Name()
-		if sameDir && (strings.HasPrefix(name, "ZBX_HISTORYPROVIDER_") || !entry.Type().IsRegular()) {
-			continue
-		}
 		path := filepath.Join(source, name)
 		if previous, exists := paths[name]; exists {
 			return nil, fmt.Errorf("file name %q is supplied by both %q and %q", name, path, previous)
@@ -478,44 +389,20 @@ func writableSecretDirError(dir string, err error) error {
 	return fmt.Errorf("prepare generated secret directory %q: %w; mount a writable tmpfs at %s", dir, err, internalSecretsRoot)
 }
 
-func (managed *managedSecrets) removeSecret(path string) error {
-	relative, err := managedRelativePath(path)
-	if err != nil {
-		return err
-	}
-	return managed.removeSecretRelative(relative)
-}
-
-func (managed *managedSecrets) removeTree(path string) error {
-	relative, err := managedRelativePath(path)
-	if err != nil {
-		return err
-	}
+func (managed *managedSecrets) clear() error {
 	root, err := managed.openExisting()
-	if err != nil {
+	if err != nil || root == nil {
 		return err
 	}
-	if root == nil {
-		return nil
-	}
-	if err := root.RemoveAll(relative); err != nil {
-		return fmt.Errorf("remove stale generated path %q: %w", relative, err)
-	}
-	return nil
-}
 
-func (managed *managedSecrets) removeSecretRelative(relative string) error {
-	root, err := managed.openExisting()
+	entries, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
-		return err
+		return fmt.Errorf("read generated secret directory %q: %w", internalSecretsRoot, err)
 	}
-	if root == nil {
-		return nil
-	}
-	if err := root.Remove(relative); errors.Is(err, os.ErrNotExist) {
-		return nil
-	} else if err != nil {
-		return fmt.Errorf("remove stale generated secret %q: %w", relative, err)
+	for _, entry := range entries {
+		if err := root.RemoveAll(entry.Name()); err != nil {
+			return fmt.Errorf("remove stale generated path %q: %w", entry.Name(), err)
+		}
 	}
 	return nil
 }
