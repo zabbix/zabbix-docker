@@ -110,6 +110,7 @@ func platformSecretRoot(internal bool) string {
 }
 
 // ResolveSecrets applies the explicit registry for one component and command.
+// Each call clears the contents of the private secrets_internal directory for this container.
 // Empty environment variables are treated as unset. A zero-length secret file,
 // however, is an explicitly supplied empty value and is preserved.
 func ResolveSecrets(env Environment, component SecretComponent, command SecretCommand) error {
@@ -129,7 +130,7 @@ func ResolveSecrets(env Environment, component SecretComponent, command SecretCo
 	}
 	managed := &managedSecrets{}
 	defer managed.close()
-	if err := cleanupStaleProviderSecrets(managed, component, command); err != nil {
+	if err := managed.clear(); err != nil {
 		return err
 	}
 	if len(files) == 0 && len(values) == 0 && len(aliases) == 0 {
