@@ -1,23 +1,23 @@
 package secrets
 
 import (
-	"fmt"
-	"maps"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/storageprovider"
 )
 
 type fileSecretSpec struct {
 	inline    string
-	file      string
 	category  string
 	location  string
 	legacyDir string
 	active    bool
+	grouped   bool
 }
+
+func (s fileSecretSpec) fileName() string { return s.inline + "FILE" }
 
 type valueSecretSpec struct {
 	name     string
@@ -30,51 +30,72 @@ type secretAlias struct {
 	canonical string
 }
 
-var vaultTLSFileDefinitions = []struct {
-	inline, file, location, category string
+type tlsDirectory struct {
+	location, category string
+}
+
+var (
+	sslCertDir = tlsDirectory{"ZBX_SSLCERTLOCATION", "ssl/certs"}
+	sslKeyDir  = tlsDirectory{"ZBX_SSLKEYLOCATION", "ssl/keys"}
+)
+
+var sharedTLSFiles = []struct {
+	tlsDirectory
+	vault, historySuffix, extension string
 }{
-	{"ZBX_VAULTTLSCERT", "ZBX_VAULTTLSCERTFILE", "ZBX_SSLCERTLOCATION", "ssl/certs"},
-	{"ZBX_VAULTTLSKEY", "ZBX_VAULTTLSKEYFILE", "ZBX_SSLKEYLOCATION", "ssl/keys"},
+	{sslCertDir, "ZBX_VAULTTLSCERT", "_SSL_CERT", ".pem"},
+	{sslKeyDir, "ZBX_VAULTTLSKEY", "_SSL_KEY", ".key"},
 }
 
 const webCerts = "/etc/zabbix/web/certs"
 
 type plan struct {
-	files   []fileSecretSpec
-	values  []valueSecretSpec
-	aliases []secretAlias
+	files       []fileSecretSpec
+	values      []valueSecretSpec
+	aliases     []secretAlias
+	history     []string
+	telemetryCA *fileSecretSpec
 }
 
 func secretPlan(env bootstrap.Environment, component Component, command Command) (plan, error) {
 	var p plan
-	if command == Service {
+	if command == Service || command == AcceptLicense {
 		p.addServiceTLS(env, component)
 	}
 	if !isServerOrProxy(component) && !isWeb(component) {
 		return p, nil
 	}
-	if command == Service || command == InitDB {
+	var err error
+	switch command {
+	case InitDB:
 		p.addDatabase(env, component)
-	}
-	if command == Service || command == InitDB || command == InitTelemetry {
+		if env["ZBX_VAULTDBPATH"] != "" {
+			p.addVault(env, component)
+		}
+	case InitHistory:
+		if isServer(component) {
+			err = p.addProviders(env, component, command, storageprovider.History)
+		}
+	case InitTelemetry:
+		if !isWeb(component) {
+			err = p.addProviders(env, component, command, storageprovider.Telemetry)
+		}
+	case Service:
+		p.addDatabase(env, component)
 		p.addVault(env, component)
-	}
-	if (isServer(component) && command == InitHistory) || (command == Service && !isProxy(component)) {
-		if err := p.addProviders(env, component, "history"); err != nil {
-			return plan{}, err
+		if !isProxy(component) {
+			err = p.addProviders(env, component, command, storageprovider.History)
+		}
+		if err == nil {
+			err = p.addProviders(env, component, command, storageprovider.Telemetry)
 		}
 	}
-	if command == Service || (command == InitTelemetry && !isWeb(component)) {
-		if err := p.addProviders(env, component, "telemetry"); err != nil {
-			return plan{}, err
-		}
-	}
-	return p, nil
+	return p, err
 }
 
 func (p *plan) addFiles(category, legacy string, active bool, names ...string) {
 	for _, name := range names {
-		p.files = append(p.files, fileSecretSpec{inline: name, file: name + "FILE", category: category, legacyDir: legacy, active: active})
+		p.files = append(p.files, fileSecretSpec{inline: name, category: category, legacyDir: legacy, active: active})
 	}
 }
 
@@ -131,16 +152,18 @@ func (p *plan) addDatabase(env bootstrap.Environment, component Component) {
 	switch component {
 	case ServerMySQL, ProxyMySQL, WebMySQL:
 		p.addValues("database", local, "MYSQL_USER", "MYSQL_PASSWORD")
-		p.addValues("database", true, "MYSQL_ROOT_USER", "MYSQL_ROOT_PASSWORD")
-	case ServerPgSQL, WebPgSQL:
+		p.addValues("database", !isWeb(component), "MYSQL_ROOT_USER", "MYSQL_ROOT_PASSWORD")
+	case ServerPgSQL:
+		p.addValues("database", true, "POSTGRES_USER", "POSTGRES_PASSWORD")
+	case WebPgSQL:
 		p.addValues("database", local, "POSTGRES_USER", "POSTGRES_PASSWORD")
 	}
 }
 
 func (p *plan) addVault(env bootstrap.Environment, component Component) {
 	active := env["ZBX_VAULT"] != ""
-	for _, file := range vaultTLSFileDefinitions {
-		spec := fileSecretSpec{inline: file.inline, file: file.file, active: active}
+	for _, file := range sharedTLSFiles {
+		spec := fileSecretSpec{inline: file.vault, active: active}
 		if isWeb(component) {
 			spec.category, spec.legacyDir = "vault", webCerts
 		} else {
@@ -156,26 +179,6 @@ func (p *plan) addVault(env bootstrap.Environment, component Component) {
 	)
 }
 
-func dropProviderSecretSources(env bootstrap.Environment, prefix string, suffixes []string) {
-	for name := range env {
-		if !strings.HasPrefix(name, prefix) {
-			continue
-		}
-		if hasProviderSecretSuffix(name, suffixes) {
-			delete(env, name)
-		}
-	}
-}
-
-func hasProviderSecretSuffix(name string, suffixes []string) bool {
-	for _, suffix := range suffixes {
-		if strings.HasSuffix(name, suffix) {
-			return true
-		}
-	}
-	return false
-}
-
 func tlsAcceptsCert(modes string) bool {
 	for mode := range strings.SplitSeq(modes, ",") {
 		if strings.EqualFold(strings.TrimSpace(mode), "cert") {
@@ -183,48 +186,6 @@ func tlsAcceptsCert(modes string) bool {
 		}
 	}
 	return false
-}
-
-func (p *plan) addProviders(env bootstrap.Environment, component Component, family string) error {
-	prefix := "ZBX_" + strings.ToUpper(family) + "PROVIDER_"
-	includeFiles := family != "history" || isServer(component)
-	indices := make(map[string]struct{})
-	for name := range env {
-		rest, found := strings.CutPrefix(name, prefix)
-		if !found || hasProviderSecretSuffix(name, providerLocationSuffixes) {
-			continue
-		}
-		if !includeFiles && hasProviderSecretSuffix(name, providerFileSecretSuffixes) {
-			continue
-		}
-		index, _, _ := strings.Cut(rest, "_")
-		if index == "" {
-			continue
-		}
-		if _, valid := bootstrap.ParseIndexedNumber(index); !valid {
-			return fmt.Errorf("invalid indexed variable %s", name)
-		}
-		indices[index] = struct{}{}
-	}
-	for _, index := range slices.Sorted(maps.Keys(indices)) {
-		base := prefix + index
-		category := "providers/" + family + "-" + index
-		active := env[base] != ""
-		if !active {
-			if source := configuredProviderSecretSource(env, base, includeFiles); source != "" {
-				return fmt.Errorf("%s requires a matching non-empty provider variable %s", source, base)
-			}
-		}
-		for _, secret := range providerSecretDefinitions {
-			name := base + secret.Suffix
-			if secret.Kind == ProviderValue {
-				p.addValues(category, active, name)
-			} else if includeFiles {
-				p.addFiles(category, "", active, name)
-			}
-		}
-	}
-	return nil
 }
 
 func isServerOrProxy(component Component) bool {

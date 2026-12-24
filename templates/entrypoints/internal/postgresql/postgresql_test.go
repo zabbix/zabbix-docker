@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
@@ -53,6 +54,16 @@ func TestConfigureSocketAndDefaults(t *testing.T) {
 	}
 }
 
+func TestConfigurePreservesEmptyPassword(t *testing.T) {
+	db := NewForBackend(bootstrap.Environment{"POSTGRES_PASSWORD": ""})
+	if err := db.Configure("zabbix"); err != nil {
+		t.Fatal(err)
+	}
+	if db.Password() != "" {
+		t.Fatal("explicit empty password was replaced")
+	}
+}
+
 func TestFrontendTLSConfigurationIsExplicit(t *testing.T) {
 	env := bootstrap.Environment{"ZBX_DB_ENCRYPTION": "true"}
 
@@ -70,6 +81,28 @@ func TestFrontendTLSConfigurationIsExplicit(t *testing.T) {
 	}
 	if frontend.tls.ConnectMode != "required" {
 		t.Fatalf("frontend TLS mode = %q", frontend.tls.ConnectMode)
+	}
+}
+
+func TestWaitForConnectionUsesMaintenanceOrZabbixDatabase(t *testing.T) {
+	for _, available := range []string{"postgres", "zabbix"} {
+		db := NewForBackend(bootstrap.Environment{"POSTGRES_USER": "dbadmin"})
+		if err := db.Configure("zabbix"); err != nil {
+			t.Fatal(err)
+		}
+		db.open = func(_ context.Context, config *pgx.ConnConfig) (dbSession, error) {
+			if config.Database != available {
+				return nil, errors.New("database is not available")
+			}
+			return &testutil.FakeDBSession{}, nil
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		_, err := db.waitForConnectionContext(ctx, db.adminUser, db.adminPass)
+		cancel()
+		if err != nil {
+			t.Errorf("only database %q is available: %v", available, err)
+		}
 	}
 }
 

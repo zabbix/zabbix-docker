@@ -93,6 +93,8 @@ This variable is port of PostgreSQL server. By default, value is '5432'.
 
 These variables are used by Zabbix server to connect to Zabbix database. With the `_FILE` variables you can instead provide the path to a file which contains the user / the password instead. Without Docker Swarm or Kubernetes you also have to map the files. Those are exclusive so you can just provide one type - either `POSTGRES_USER` or `POSTGRES_USER_FILE`!
 
+When `ZBX_VAULTDBPATH` is set, Zabbix server retrieves its database credentials from Vault. The entrypoint uses `POSTGRES_USER` and `POSTGRES_PASSWORD` (or their `_FILE` alternatives) for administrative tasks such as checking and creating the database. If both values are empty or unset, the entrypoint uses the Vault credentials for these tasks as well.
+
 ```console
 docker run --name some-zabbix-server-pgsql -e DB_SERVER_HOST="some-postgres-server" -v ./.POSTGRES_USER:/run/secrets/POSTGRES_USER -e POSTGRES_USER_FILE=/run/secrets/POSTGRES_USER -v ./.POSTGRES_PASSWORD:/run/secrets/POSTGRES_PASSWORD -e POSTGRES_PASSWORD_FILE=/run/secrets/POSTGRES_PASSWORD --init -d zabbix/zabbix-server-pgsql:tag
 ```
@@ -105,7 +107,7 @@ printf "zabbix" | docker secret create POSTGRES_PASSWORD -
 docker service create --name some-zabbix-server-pgsql --secret POSTGRES_USER --secret POSTGRES_PASSWORD -e DB_SERVER_HOST="some-postgres-server" -e POSTGRES_USER_FILE=/run/secrets/POSTGRES_USER -e POSTGRES_PASSWORD_FILE=/run/secrets/POSTGRES_PASSWORD --init -d zabbix/zabbix-server-pgsql:tag
 ```
 
-By default, values for `POSTGRES_USER` and `POSTGRES_PASSWORD` are `zabbix`, `zabbix`.
+When `ZBX_VAULTDBPATH` is unset, the Zabbix server database username and password both default to `zabbix`.
 
 ### `POSTGRES_DB`
 

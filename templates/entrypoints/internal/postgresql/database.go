@@ -85,7 +85,7 @@ func (db *DB) Configure(defaultDBName string) error {
 	db.adminUser = cmp.Or(postgresUser, "postgres")
 	db.adminPass = postgresPassword
 	db.user = cmp.Or(postgresUser, "zabbix")
-	db.password = cmp.Or(postgresPassword, "zabbix")
+	db.password = db.env.ValueOrDefault("POSTGRES_PASSWORD", "zabbix")
 	if creds != nil {
 		db.user = creds.Username
 		db.password = creds.Password

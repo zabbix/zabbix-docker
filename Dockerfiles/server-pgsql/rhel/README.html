@@ -47,6 +47,7 @@ where 1995 is <code>zabbix</code> GID.</p>
 <p>This variable is port of PostgreSQL server. By default, value is &#39;5432&#39;.</p>
 <h3 id="-postgres_user-postgres_password-postgres_user_file-postgres_password_file-"><code>POSTGRES_USER</code>, <code>POSTGRES_PASSWORD</code>, <code>POSTGRES_USER_FILE</code>, <code>POSTGRES_PASSWORD_FILE</code></h3>
 <p>These variables are used by Zabbix server to connect to Zabbix database. With the <code>_FILE</code> variables you can instead provide the path to a file which contains the user / the password instead. Without Docker Swarm or Kubernetes you also have to map the files. Those are exclusive so you can just provide one type - either <code>POSTGRES_USER</code> or <code>POSTGRES_USER_FILE</code>!</p>
+<p>When <code>ZBX_VAULTDBPATH</code> is set, Zabbix server retrieves its database credentials from Vault. The entrypoint uses <code>POSTGRES_USER</code> and <code>POSTGRES_PASSWORD</code> (or their <code>_FILE</code> alternatives) for administrative tasks such as checking and creating the database. If both values are empty or unset, the entrypoint uses the Vault credentials for these tasks as well.</p>
 <pre><code class="lang-console">podman run --name some-zabbix-server-pgsql -e DB_SERVER_HOST=<span class="hljs-string">"some-postgres-server"</span> -v .<span class="hljs-regexp">/.POSTGRES_USER:/</span>run<span class="hljs-regexp">/secrets/</span>POSTGRES_USER -e POSTGRES_USER_FILE=<span class="hljs-regexp">/run/</span>secrets<span class="hljs-regexp">/POSTGRES_USER -v ./</span>.<span class="hljs-string">POSTGRES_PASSWORD:</span><span class="hljs-regexp">/run/</span>secrets<span class="hljs-regexp">/POSTGRES_PASSWORD -e POSTGRES_PASSWORD_FILE=</span><span class="hljs-regexp">/run/</span>secrets<span class="hljs-regexp">/POSTGRES_PASSWORD -d zabbix/</span>zabbix-server-<span class="hljs-string">pgsql:</span>tag
 </code></pre>
 <p>With Podman, explicitly attach secrets to the container:</p>
@@ -54,7 +55,7 @@ where 1995 is <code>zabbix</code> GID.</p>
 <span class="hljs-built_in">printf</span> <span class="hljs-string">"zabbix"</span> | podman secret create POSTGRES_PASSWORD -
 podman run --name some-zabbix-server-pgsql --secret POSTGRES_USER --secret POSTGRES_PASSWORD <span class="hljs-_">-e</span> DB_SERVER_HOST=<span class="hljs-string">"some-postgres-server"</span> <span class="hljs-_">-e</span> POSTGRES_USER_FILE=/run/secrets/POSTGRES_USER <span class="hljs-_">-e</span> POSTGRES_PASSWORD_FILE=/run/secrets/POSTGRES_PASSWORD <span class="hljs-_">-d</span> zabbix/zabbix-server-pgsql:tag
 </code></pre>
-<p>By default, values for <code>POSTGRES_USER</code> and <code>POSTGRES_PASSWORD</code> are <code>zabbix</code>, <code>zabbix</code>.</p>
+<p>When <code>ZBX_VAULTDBPATH</code> is unset, the Zabbix server database username and password both default to <code>zabbix</code>.</p>
 <h3 id="-postgres_db-"><code>POSTGRES_DB</code></h3>
 <p>The variable is Zabbix database name. By default, value is <code>zabbix</code>.</p>
 <h3 id="-postgres_use_implicit_search_path-"><code>POSTGRES_USE_IMPLICIT_SEARCH_PATH</code></h3>

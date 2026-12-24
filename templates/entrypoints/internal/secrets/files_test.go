@@ -8,6 +8,21 @@ import (
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/testutil"
 )
 
+func TestTLSDirectorySkipsOnlyRootLostAndFound(t *testing.T) {
+	dir := t.TempDir()
+	testutil.WriteFile(t, filepath.Join(dir, "lost+found", "recovered.pem"), "recovered")
+	nested := filepath.Join("team", "lost+found", "client.pem")
+	testutil.WriteFile(t, filepath.Join(dir, nested), "certificate")
+
+	paths, err := tlsDirectorySources(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(paths) != 1 || paths[nested] != filepath.Join(dir, nested) {
+		t.Fatalf("unexpected TLS files: %v", paths)
+	}
+}
+
 func TestResolveExternalFile(t *testing.T) {
 	external, _, _ := useSecretRoots(t)
 	cert := filepath.Join(external, "ssl", "certs", "client.crt")

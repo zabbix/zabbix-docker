@@ -85,7 +85,7 @@ func (db *DB) Configure(defaultDBName string) error {
 	}
 
 	mysqlUser := db.env["MYSQL_USER"]
-	mysqlPassword := db.env["MYSQL_PASSWORD"]
+	mysqlPassword, passwordSet := db.env["MYSQL_PASSWORD"]
 	if creds != nil {
 		mysqlUser = creds.Username
 		mysqlPassword = creds.Password
@@ -117,7 +117,10 @@ func (db *DB) Configure(defaultDBName string) error {
 	}
 
 	db.user = cmp.Or(mysqlUser, "zabbix")
-	db.password = cmp.Or(mysqlPassword, "zabbix")
+	db.password = mysqlPassword
+	if !passwordSet && creds == nil {
+		db.password = "zabbix"
+	}
 	db.name = db.env.ValueOrDefaultNonEmpty("MYSQL_DATABASE", defaultDBName)
 	db.fromVault = creds != nil
 

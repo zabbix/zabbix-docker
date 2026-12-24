@@ -101,13 +101,12 @@ func Service(binary string, prepare func(Environment) error) Entrypoint {
 }
 
 const (
-	initDBCommand               = "init_db_only"
-	initHistoryProvidersCommand = "init_db_history_providers"
-	initTelemetryCommand        = "init_db_telemetry"
+	InitDBCommand               = "init_db_only"
+	InitHistoryProvidersCommand = "init_db_history_providers"
+	InitTelemetryCommand        = "init_db_telemetry"
 )
 
-// DBService is Service for images with a database. The extra initDB hook
-// implements the initDBCommand command.
+// DBService adds database initialization to Service.
 func DBService(binary string, prepare, initDB func(Environment) error) Entrypoint {
 	return func(env Environment, args []string) error {
 		command := resolveCommand(args, binary)
@@ -117,7 +116,7 @@ func DBService(binary string, prepare, initDB func(Environment) error) Entrypoin
 			if err := prepare(env); err != nil {
 				return err
 			}
-		case initDBCommand:
+		case InitDBCommand:
 			return initDB(env)
 		}
 
@@ -136,9 +135,9 @@ func StorageInitEntrypoint(next Entrypoint, history, telemetry func(Environment)
 		var prepare func(Environment) (int, error)
 
 		switch args[0] {
-		case initHistoryProvidersCommand:
+		case InitHistoryProvidersCommand:
 			prepare = history
-		case initTelemetryCommand:
+		case InitTelemetryCommand:
 			prepare = telemetry
 		default:
 			return next(env, args)
@@ -157,7 +156,7 @@ func StorageInitEntrypoint(next Entrypoint, history, telemetry func(Environment)
 			return err
 		}
 		if count == 0 {
-			if args[0] == initHistoryProvidersCommand {
+			if args[0] == InitHistoryProvidersCommand {
 				return errors.New("no history schemas initialized: set ZBX_HISTORYPROVIDER_<N>_SCHEMA for the providers to initialize")
 			}
 			return errors.New("no telemetry schemas initialized: ZBX_TELEMETRYPROVIDER_0_SCHEMA is not set")

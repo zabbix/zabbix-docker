@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
-	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/secrets"
 )
 
 func TestTelemetryNativeConfiguration(t *testing.T) {
@@ -42,8 +41,8 @@ func TestTelemetryNativeConfiguration(t *testing.T) {
 			t.Errorf("provider contains managed option %s: %q", forbidden, value)
 		}
 	}
-	for _, secret := range providerSecretDefinitions {
-		if secret.Kind != secrets.ProviderValue {
+	for _, secret := range SecretDefinitions {
+		if secret.File {
 			continue
 		}
 		if _, exists := env["ZBX_TELEMETRYPROVIDER_0"+secret.Suffix]; exists {

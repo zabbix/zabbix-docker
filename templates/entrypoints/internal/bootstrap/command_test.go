@@ -132,7 +132,7 @@ func TestInitDBExitStatusHelperProcess(t *testing.T) {
 		t.Fatalf("unknown helper mode %q", mode)
 	}
 
-	os.Args = []string{os.Args[0], initDBCommand}
+	os.Args = []string{os.Args[0], InitDBCommand}
 	Main(DBService("component",
 		func(Environment) error { return errors.New("unexpected regular preparation") },
 		func(Environment) error { return err },
@@ -181,7 +181,7 @@ func TestDBServiceRunsInitOnly(t *testing.T) {
 			}
 			return nil
 		},
-	)(env, []string{initDBCommand})
+	)(env, []string{InitDBCommand})
 
 	if err != nil {
 		t.Fatalf("DBService() error = %v", err)
@@ -199,13 +199,13 @@ func TestStorageInitEntrypointRouting(t *testing.T) {
 		args             []string
 		handler, wantErr string
 	}{
-		{[]string{initHistoryProvidersCommand}, "history", ""},
-		{[]string{initTelemetryCommand}, "telemetry", ""},
+		{[]string{InitHistoryProvidersCommand}, "history", ""},
+		{[]string{InitTelemetryCommand}, "telemetry", ""},
 		{nil, "next", "startup failed"},
 		{[]string{"zabbix_proxy"}, "next", "startup failed"},
 		{[]string{"sh", "-c", "true"}, "next", "startup failed"},
-		{[]string{initHistoryProvidersCommand, "extra"}, "", "takes no arguments"},
-		{[]string{initTelemetryCommand, "extra"}, "", "takes no arguments"},
+		{[]string{InitHistoryProvidersCommand, "extra"}, "", "takes no arguments"},
+		{[]string{InitTelemetryCommand, "extra"}, "", "takes no arguments"},
 	} {
 		t.Run(fmt.Sprint(test.args), func(t *testing.T) {
 			checkStorageInitRoute(t, test.args, test.handler, test.wantErr)
@@ -253,10 +253,10 @@ func TestStorageInitEntrypointResult(t *testing.T) {
 		err     error
 		wantErr string
 	}{
-		{"prepared", initHistoryProvidersCommand, 1, nil, ""},
-		{"no history selected", initHistoryProvidersCommand, 0, nil, "no history schemas initialized: set ZBX_HISTORYPROVIDER_<N>_SCHEMA"},
-		{"no telemetry selected", initTelemetryCommand, 0, nil, "no telemetry schemas initialized: ZBX_TELEMETRYPROVIDER_0_SCHEMA is not set"},
-		{"failed", initHistoryProvidersCommand, 0, errors.New("schema preparation failed"), ""},
+		{"prepared", InitHistoryProvidersCommand, 1, nil, ""},
+		{"no history selected", InitHistoryProvidersCommand, 0, nil, "no history schemas initialized: set ZBX_HISTORYPROVIDER_<N>_SCHEMA"},
+		{"no telemetry selected", InitTelemetryCommand, 0, nil, "no telemetry schemas initialized: ZBX_TELEMETRYPROVIDER_0_SCHEMA is not set"},
+		{"failed", InitHistoryProvidersCommand, 0, errors.New("schema preparation failed"), ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			prepare := func(Environment) (int, error) { return test.count, test.err }
@@ -281,7 +281,7 @@ func TestStorageInitEntrypointRejectsMissingHistoryHandler(t *testing.T) {
 		t.Fatal("telemetry initialized for a history command")
 		return 0, nil
 	})
-	if err := entry(Environment{}, []string{initHistoryProvidersCommand}); err == nil || !strings.Contains(err.Error(), "not supported") {
+	if err := entry(Environment{}, []string{InitHistoryProvidersCommand}); err == nil || !strings.Contains(err.Error(), "not supported") {
 		t.Fatalf("unsupported history initialization: %v", err)
 	}
 }

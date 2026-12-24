@@ -50,7 +50,7 @@ func (c *Configuration) ConfigureNative() error {
 		if err != nil {
 			return err
 		}
-		value, err := renderNative(config.Provider, config.definition, maps.Clone(config.Fields))
+		value, err := c.param.renderNative(config.Provider, config.definition, maps.Clone(config.Fields))
 		if err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
@@ -69,7 +69,7 @@ func (c *Configuration) ConfigureNative() error {
 
 // WebProviders builds frontend configuration and removes its input variables.
 func WebProviders(env bootstrap.Environment, param *Parameter) ([]map[string]any, error) {
-	names, err := param.indexedNames(env)
+	names, err := param.IndexedNames(env)
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +107,8 @@ func WebProviders(env bootstrap.Environment, param *Parameter) ([]map[string]any
 	return providers, nil
 }
 
-func (p *Parameter) indexedNames(env bootstrap.Environment) ([]string, error) {
+// IndexedNames checks provider indices and the limit for this family.
+func (p *Parameter) IndexedNames(env bootstrap.Environment) ([]string, error) {
 	names, err := indexedNames(env, p.Prefix)
 	if err != nil {
 		return nil, err
@@ -155,31 +156,8 @@ func (p *Parameter) validate(env bootstrap.Environment, name string, fields map[
 		return ProviderConfig{}, fmt.Errorf("%s: %s", name, p.providerError)
 	}
 
-	for key, value := range fields {
-		if key == "" || strings.ContainsAny(key, ",=;\r\n") {
-			return ProviderConfig{}, fmt.Errorf("%s: invalid option %q", name, key)
-		}
-		if slices.Contains(managedLocations, key) {
-			return ProviderConfig{}, fmt.Errorf("%s: %s is managed by the image and must not be set", name, key)
-		}
-		if reason, isReserved := p.reserved[key]; isReserved {
-			return ProviderConfig{}, fmt.Errorf("%s: %s", name, reason)
-		}
-		if key == valueTypeOption && current.valueTypes {
-			types, err := parseValueTypes(value)
-			if err != nil {
-				return ProviderConfig{}, fmt.Errorf("%s: %w", name, err)
-			}
-			fields[key] = types
-			continue
-		}
-		if slices.Contains(current.files, key) {
-			if err := validateFilePath(value, key); err != nil {
-				return ProviderConfig{}, fmt.Errorf("%s: %w", name, err)
-			}
-			bootstrap.LogWarn("%s field %s is deprecated; use %s_%sFILE", name, key, name,
-				strings.ToUpper(strings.TrimSuffix(key, "_file")))
-		}
+	if err := p.validateFields(name, current, fields); err != nil {
+		return ProviderConfig{}, err
 	}
 
 	if !current.secrets {
@@ -200,10 +178,37 @@ func (p *Parameter) validate(env bootstrap.Environment, name string, fields map[
 	return config, nil
 }
 
-func renderNative(providerName string, current providerDefinition, fields map[string]any) (string, error) {
+func (p *Parameter) validateFields(name string, current providerDefinition, fields map[string]any) error {
+	for key, value := range fields {
+		switch {
+		case key == "" || strings.ContainsAny(key, ",=;\r\n"):
+			return fmt.Errorf("%s: invalid option %q", name, key)
+		case slices.Contains(managedLocations, key):
+			return fmt.Errorf("%s: %s is managed by the image and must not be set", name, key)
+		case p.reserved[key] != "":
+			return fmt.Errorf("%s: %s", name, p.reserved[key])
+		case key == valueTypeOption && current.valueTypes:
+			types, err := parseValueTypes(value)
+			if err != nil {
+				return fmt.Errorf("%s: %w", name, err)
+			}
+			fields[key] = types
+		case slices.Contains(current.files, key):
+			if _, err := legacyTLSVariable(name, key, value); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (p *Parameter) renderNative(providerName string, current providerDefinition, fields map[string]any) (string, error) {
 	// Zabbix joins each TLS location and file name, even for absolute paths.
 	for _, key := range current.files {
 		if value, _ := fields[key].(string); filepath.IsAbs(value) {
+			if p == History {
+				return "", fmt.Errorf("%s must be relative to the global TLS directory", key)
+			}
 			fields[strings.TrimSuffix(key, "_file")+"_location"] = filepath.Dir(value)
 			fields[key] = filepath.Base(value)
 		}

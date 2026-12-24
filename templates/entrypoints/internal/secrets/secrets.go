@@ -6,6 +6,7 @@ import (
 	"runtime"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/storageprovider"
 )
 
 // Component identifies an image family in the explicit secret registry.
@@ -30,9 +31,10 @@ type Command string
 
 const (
 	Service       Command = "service"
-	InitDB        Command = "init_db_only"
-	InitHistory   Command = "init_db_history_providers"
-	InitTelemetry Command = "init_db_telemetry"
+	InitDB        Command = bootstrap.InitDBCommand
+	InitHistory   Command = bootstrap.InitHistoryProvidersCommand
+	InitTelemetry Command = bootstrap.InitTelemetryCommand
+	AcceptLicense Command = "accept-license"
 )
 
 var (
@@ -107,28 +109,23 @@ func platformSecretRoot(internal bool) string {
 }
 
 // Resolve applies the explicit registry for one component and command.
-// Each call clears the contents of the private secrets_internal directory for this container.
+// Only service startup clears secrets_internal.
 // Empty environment variables are treated as unset. A zero-length secret file,
 // however, is an explicitly supplied empty value and is preserved.
 func Resolve(env bootstrap.Environment, component Component, command Command) error {
+	if isServerOrProxy(component) || isWeb(component) {
+		dropProviderSecretSources(env, component)
+	}
 	p, err := secretPlan(env, component, command)
 	if err != nil {
 		return err
 	}
-	if isServerOrProxy(component) || isWeb(component) {
-		dropProviderSecretSources(env, "ZBX_HISTORYPROVIDER_", providerLocationSuffixes)
-		dropProviderSecretSources(env, "ZBX_TELEMETRYPROVIDER_", providerLocationSuffixes)
-	}
-	if isProxy(component) {
-		dropProviderSecretSources(env, "ZBX_HISTORYPROVIDER_", providerSecretSuffixes)
-	}
-	if isWeb(component) {
-		dropProviderSecretSources(env, "ZBX_HISTORYPROVIDER_", providerFileSecretSuffixes)
-	}
 	managed := &managedSecrets{}
 	defer managed.close()
-	if err := managed.clear(); err != nil {
-		return err
+	if command == Service {
+		if err := managed.clear(); err != nil {
+			return err
+		}
 	}
 	if len(p.files) == 0 && len(p.values) == 0 && len(p.aliases) == 0 {
 		return nil
@@ -139,6 +136,18 @@ func Resolve(env bootstrap.Environment, component Component, command Command) er
 		}
 	}
 
+	if err := p.resolve(managed, env); err != nil {
+		return err
+	}
+	return p.prepareTLS(managed, env, component, command)
+}
+
+func (p *plan) resolve(managed *managedSecrets, env bootstrap.Environment) error {
+	for _, name := range p.history {
+		if err := storageprovider.NormalizeHistoryTLS(env, name); err != nil {
+			return err
+		}
+	}
 	for _, alias := range p.aliases {
 		if err := normalizeSecretAlias(env, alias); err != nil {
 			return err
@@ -156,22 +165,19 @@ func Resolve(env bootstrap.Environment, component Component, command Command) er
 		}
 	}
 
-	return managed.prepareTLS(env, component, command, p.files)
+	return nil
 }
 
-func (managed *managedSecrets) prepareTLS(env bootstrap.Environment, component Component, command Command, files []fileSecretSpec) error {
-	if command == InitDB || isWeb(component) {
-		if env["ZBX_VAULTDBPATH"] != "" {
-			if err := resolveGlobalCA(managed, env, nil); err != nil {
-				return err
-			}
+func (p *plan) prepareTLS(managed *managedSecrets, env bootstrap.Environment, component Component, command Command) error {
+	if (command == InitDB || isWeb(component)) && env["ZBX_VAULTDBPATH"] != "" {
+		if err := resolveGlobalCA(managed, env, nil); err != nil {
+			return err
 		}
-		if command == Service {
-			return resolveWebAPMCA(managed, env)
-		}
-		return nil
 	}
-	if !isServerOrProxy(component) {
+	if isWeb(component) && command == Service {
+		return resolveWebAPMCA(managed, env)
+	}
+	if command == InitDB || !isServerOrProxy(component) {
 		return nil
 	}
 	if command == Service {
@@ -179,13 +185,14 @@ func (managed *managedSecrets) prepareTLS(env bootstrap.Environment, component C
 			return err
 		}
 	}
-	if isServer(component) && (command == Service || command == InitHistory) {
-		if err := prepareHistoryProviderTLSFiles(managed, env, files); err != nil {
-			return err
-		}
-	}
-	if err := resolveGlobalCA(managed, env, files); err != nil {
+	if err := prepareHistoryProviderTLSFiles(managed, env, p.history, command); err != nil {
 		return err
 	}
-	return resolveProviderCAs(managed, env, files)
+	if err := resolveGlobalCA(managed, env, p.history); err != nil {
+		return err
+	}
+	if p.telemetryCA != nil {
+		return resolveTelemetryCA(managed, env, *p.telemetryCA)
+	}
+	return nil
 }
