@@ -76,13 +76,13 @@ func WriteIndexedParameter(configPath, param string, variables []bootstrap.Index
 	return rewriteParameter(configPath, param, values, false)
 }
 
-func collectIndexedParams(env bootstrap.Environment, paramByPrefix map[string]string, strict bool) ([]indexedParam, error) {
+func collectIndexedParams(env bootstrap.Environment, paramByPrefix map[string]string) ([]indexedParam, error) {
 	prefixes := make([]string, 0, len(paramByPrefix))
 	for prefix := range paramByPrefix {
 		prefixes = append(prefixes, prefix)
 	}
 
-	variables, err := bootstrap.CollectIndexed(env, prefixes, strict)
+	variables, err := bootstrap.CollectIndexed(env, prefixes, true)
 	if err != nil {
 		return nil, err
 	}
