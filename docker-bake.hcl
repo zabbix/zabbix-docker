@@ -6,7 +6,7 @@
 variable "OS" {
   type        = string
   default     = "alpine"
-  description = "Base Operating System for building images. Allowed: alpine|centos|ol|ubuntu"
+  description = "Base Operating System for building images. Allowed: alpine|centos|ol|ubuntu|rhel"
 }
 
 variable "ZBX_VERSION" {
@@ -91,32 +91,30 @@ group "builder-sqlite3" {
 }
 
 group "runtime-mysql-all" {
-  targets = [
+  targets = concat([
     "agent",
     "agent2",
     "java-gateway",
     "web-service",
     "server-mysql",
     "web-nginx-mysql",
-    "web-apache-mysql",
     "proxy-mysql",
     "snmptraps",
     "mcp-server",
-  ]
+  ], OS == "rhel" ? [] : ["web-apache-mysql"])
 }
 
 group "runtime-pgsql-all" {
-  targets = [
+  targets = concat([
     "agent",
     "agent2",
     "java-gateway",
     "web-service",
     "server-pgsql",
     "web-nginx-pgsql",
-    "web-apache-pgsql",
     "snmptraps",
     "mcp-server",
-  ]
+  ], OS == "rhel" ? [] : ["web-apache-pgsql"])
 }
 
 group "runtime-mysql-minimal" {
@@ -185,7 +183,7 @@ target "_builder_common" {
   }
 
   args = {
-    BUILD_BASE_IMAGE   = "${ZBX_IMAGE_NAMESPACE}zabbix-build-base:${ZBX_IMAGE_TAG}"
+    BUILD_BASE_IMAGE   = "${ZBX_IMAGE_NAMESPACE}${ZBX_IMAGE_PREFIX}build-base:${ZBX_IMAGE_TAG}"
     GIT_BRANCH         = notequal(GIT_BRANCH, "") ? GIT_BRANCH : null
     MCP_SERVER_VERSION = notequal(MCP_SERVER_VERSION, "") ? MCP_SERVER_VERSION : null
   }
@@ -430,12 +428,12 @@ target "bridge-adapter" {
   description = "Zabbix Bridge Adapter (distroless)"
   inherits    = ["_bridge_adapter_common"]
   dockerfile  = "distroless/Dockerfile"
-  tags        = ["${ZBX_IMAGE_NAMESPACE}${ZBX_IMAGE_PREFIX}bridge-adapter:${ZBX_VERSION}"]
+  tags        = ["${ZBX_IMAGE_NAMESPACE}${ZBX_IMAGE_PREFIX}bridge-adapter:distroless-trunk"]
 }
 
 target "bridge-adapter-rhel" {
   description = "Zabbix Bridge Adapter (Red Hat UBI Micro)"
   inherits    = ["_bridge_adapter_common"]
   dockerfile  = "rhel/Dockerfile"
-  tags        = ["${ZBX_IMAGE_NAMESPACE}${ZBX_IMAGE_PREFIX}bridge-adapter:${ZBX_VERSION}"]
+  tags        = ["${ZBX_IMAGE_NAMESPACE}${ZBX_IMAGE_PREFIX}bridge-adapter:rhel-trunk"]
 }

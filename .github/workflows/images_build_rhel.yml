@@ -8,16 +8,22 @@ on:
       - '[0-9]+.[0-9]+'
       - 'trunk'
     paths:
-      - 'Dockerfiles/*/rhel/*'
+      - 'Dockerfiles/*/rhel/**'
       - '!Dockerfiles/bridge-adapter/**'
       - 'build.json'
       - '!**/README.md'
       - '!**/README.html'
       - '.github/workflows/images_build_rhel.yml'
+      - '.github/actions/get-branch-info/**'
       - '.github/actions/get-rhel-registry-password/**'
+      - 'templates/config/**'
+      - '!templates/config/*_windows/**'
+      - '!templates/config/bridge_adapter/**'
       - 'templates/entrypoints/**'
-      - '!templates/entrypoints/web-apache-*.sh'
-      - '!templates/entrypoints/lib/apache.sh'
+      - '!templates/entrypoints/cmd/bridge-adapter/**'
+      - 'templates/patches/**'
+      - 'templates/sbom/**'
+      - 'templates/scripts/**'
   workflow_dispatch:
     inputs:
       publish_images:

@@ -13,6 +13,7 @@ on:
       - 'templates/entrypoints/**/*.go'
       - '!templates/entrypoints/cmd/bridge-adapter/**'
       - 'templates/entrypoints/go.mod'
+      - 'templates/entrypoints/go.sum'
       - 'templates/entrypoints/licenses/go-THIRD-PARTY-NOTICES.txt'
       - '!**/README.md'
       - '.github/workflows/images_build_windows.yml'
