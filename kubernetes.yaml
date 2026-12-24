@@ -59,7 +59,6 @@ spec:
   selector:
     name: zabbix-web
   sessionAffinity: ClientIP
-  type: ClusterIP
 ---
 apiVersion: v1
 kind: Service
@@ -95,8 +94,6 @@ spec:
     name: snmp-trap
   selector:
     name: zabbix-server
-  sessionAffinity: None
-  type: ClusterIP
 ---
 apiVersion: v1
 kind: Service
@@ -112,8 +109,6 @@ spec:
     name: zabbix-trapper
   selector:
     name: zabbix-proxy-sqlite3
-  sessionAffinity: None
-  type: ClusterIP
 ---
 apiVersion: v1
 kind: Service
@@ -222,21 +217,17 @@ spec:
             httpGet:
               path: /
               port: web-http
-              scheme: HTTP
             initialDelaySeconds: 15
             timeoutSeconds: 2
             periodSeconds: 10
-            successThreshold: 1
             failureThreshold: 5
           readinessProbe:
             httpGet:
               path: /
               port: web-http
-              scheme: HTTP
             initialDelaySeconds: 15
             timeoutSeconds: 2
             periodSeconds: 10
-            successThreshold: 1
             failureThreshold: 5
           env:
           - name: ZBX_SERVER_HOST
@@ -263,8 +254,6 @@ spec:
             value: "/tmp/secrets/client-key.pem"
           - name: ZBX_DB_VERIFY_HOST
             value: "true"
-          - name: ZBX_DBTLSCIPHER
-            value: ""
 #          - name: ZBX_HISTORYPROVIDER_0
 #            value: '{"provider":"elasticsearch","types":["uint","dbl","str","log","text","json"],"url":"http://elasticsearch:9200"}'
 #          - name: ZBX_MAXEXECUTIONTIME
@@ -395,9 +384,6 @@ spec:
            - mountPath: "/run/secrets-admin"
              name: mysql-admin-credentials
              readOnly: true
-          securityContext:
-            capabilities: {}
-            privileged: false
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -436,7 +422,6 @@ metadata:
 spec:
   strategy:
     type: Recreate
-    rollingUpdate: null
   selector:
     matchLabels:
       name: zabbix-server
@@ -541,14 +526,6 @@ spec:
             value: "/tmp/secrets/client-cert.pem"
           - name: ZBX_DBTLSKEYFILE
             value: "/tmp/secrets/client-key.pem"
-          - name: ZBX_DBTLSCIPHER
-            value: ""
-          - name: ZBX_DBTLSCIPHER13
-            value: ""
-          - name: ZBX_VAULTAPPROLEID
-            value: ""
-          - name: ZBX_VAULTAPPSECRETID
-            value: ""
 #          - name: ZBX_HISTORYPROVIDER_0
 #            value: '{"provider":"elasticsearch","types":["uint","dbl","str","log","text","json"],"url":"http://elasticsearch:9200"}'
           - name: ZBX_STARTREPORTWRITERS
@@ -557,116 +534,20 @@ spec:
             value: "http://zabbix-web-service:10053/report"
           - name: ZBX_DEBUGLEVEL
             value: "3"
-          - name: ZBX_STARTPOLLERS
-            value: ""
-          - name: ZBX_STARTPREPROCESSORS
-            value: ""
-          - name: ZBX_STARTPOLLERSUNREACHABLE
-            value: ""
-          - name: ZBX_STARTTRAPPERS
-            value: ""
-          - name: ZBX_STARTPINGERS
-            value: ""
-          - name: ZBX_STARTDISCOVERERS
-            value: ""
-          - name: ZBX_STARTHTTPPOLLERS
-            value: ""
           - name: ZBX_ENABLEMOBILEDEVICES
             value: "0"
-          - name: ZBX_BRIDGEADAPTERURL
-            value: ""
-          - name: ZBX_BRIDGEADAPTERCONNECTTO
-            value: ""
-          - name: ZBX_STARTIPMIPOLLERS
-            value: ""
-          - name: ZBX_STARTTIMERS
-            value: ""
-          - name: ZBX_STARTESCALATORS
-            value: ""
-          - name: ZBX_STARTALERTERS
-            value: ""
           - name: ZBX_JAVAGATEWAY
             value: "zabbix-java-gateway"
           - name: ZBX_JAVAGATEWAYPORT
             value: "10052"
           - name: ZBX_STARTJAVAPOLLERS
             value: "5"
-          - name: ZBX_STARTLLDPROCESSORS
-            value: ""
-          - name: ZBX_STATSALLOWEDIP
-            value: ""
-          - name: ZBX_STARTVMWARECOLLECTORS
-            value: ""
-          - name: ZBX_VMWAREFREQUENCY
-            value: ""
-          - name: ZBX_VMWAREPERFFREQUENCY
-            value: ""
-          - name: ZBX_VMWARECACHESIZE
-            value: ""
-          - name: ZBX_VMWARETIMEOUT
-            value: ""
           - name: ZBX_ENABLE_SNMP_TRAPS
             value: "true"
-          - name: ZBX_HOUSEKEEPINGFREQUENCY
-            value: ""
-          - name: ZBX_MAXHOUSEKEEPERDELETE
-            value: ""
-          - name: ZBX_CACHESIZE
-            value: ""
-          - name: ZBX_CACHEUPDATEFREQUENCY
-            value: ""
-          - name: ZBX_STARTDBSYNCERS
-            value: ""
-          - name: ZBX_HISTORYCACHESIZE
-            value: ""
-          - name: ZBX_HISTORYINDEXCACHESIZE
-            value: ""
-          - name: ZBX_TRENDCACHESIZE
-            value: ""
-          - name: ZBX_VALUECACHESIZE
-            value: ""
           - name: ZBX_TIMEOUT
             value: "4"
-          - name: ZBX_TRAPPERTIMEOUT
-            value: ""
-          - name: ZBX_UNREACHABLEPERIOD
-            value: ""
-          - name: ZBX_UNAVAILABLEDELAY
-            value: ""
-          - name: ZBX_UNREACHABLEDELAY
-            value: ""
           - name: ZBX_LOGSLOWQUERIES
             value: "3000"
-          - name: ZBX_STARTPROXYPOLLERS
-            value: ""
-          - name: ZBX_PROXYCONFIGFREQUENCY
-            value: ""
-          - name: ZBX_PROXYDATAFREQUENCY
-            value: ""
-          - name: ZBX_EXPORTFILESIZE
-            value: ""
-          - name: ZBX_LOADMODULE
-            value: ""
-          - name: ZBX_TLSCAFILE
-            value: ""
-          - name: ZBX_TLSCRLFILE
-            value: ""
-          - name: ZBX_TLSCERTFILE
-            value: ""
-          - name: ZBX_TLSKEYFILE
-            value: ""
-          - name: ZBX_TLSCIPHERALL
-            value: ""
-          - name: ZBX_TLSCIPHERALL13
-            value: ""
-          - name: ZBX_TLSCIPHERCERT
-            value: ""
-          - name: ZBX_TLSCIPHERCERT13
-            value: ""
-          - name: ZBX_TLSCIPHERPSK
-            value: ""
-          - name: ZBX_TLSCIPHERPSK13
-            value: ""
           - name: DEBUG_MODE
             value: "false"
           volumeMounts:
@@ -686,9 +567,6 @@ spec:
             periodSeconds: 5
             timeoutSeconds: 3
             failureThreshold: 40
-          securityContext:
-            capabilities: {}
-            privileged: false
         - name: zabbix-snmptraps
           image: zabbix/zabbix-snmptraps:alpine-trunk
           imagePullPolicy: Always
@@ -707,9 +585,6 @@ spec:
           - name: zabbix-snmptraps
             mountPath: /var/lib/zabbix/snmptraps/
             readOnly: false
-          securityContext:
-            capabilities: {}
-            privileged: false
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -722,7 +597,6 @@ metadata:
 spec:
   strategy:
     type: Recreate
-    rollingUpdate: null
   selector:
     matchLabels:
       name: zabbix-proxy-sqlite3
@@ -772,115 +646,27 @@ spec:
           env:
           - name: ZBX_PROXYMODE
             value: "1"
-          - name: ZBX_SERVER_HOST
-            value: ""
           - name: ZBX_HOSTNAME
             value: "zabbix-proxy-sqlite"
           - name: ZBX_ENABLEREMOTECOMMANDS
             value: "0"
           - name: ZBX_LOGREMOTECOMMANDS
             value: "1"
-          - name: ZBX_HOSTNAMEITEM
-            value: ""
           - name: ZBX_DEBUGLEVEL
             value: "3"
-          - name: ZBX_PROXYLOCALBUFFER
-            value: ""
-          - name: ZBX_PROXYOFFLINEBUFFER
-            value: ""
-          - name: ZBX_STARTPOLLERS
-            value: ""
-          - name: ZBX_STARTIPMIPOLLERS
-            value: ""
-          - name: ZBX_STARTPOLLERSUNREACHABLE
-            value: ""
-          - name: ZBX_STARTTRAPPERS
-            value: ""
-          - name: ZBX_STARTPINGERS
-            value: ""
-          - name: ZBX_STARTDISCOVERERS
-            value: ""
-          - name: ZBX_STARTHTTPPOLLERS
-            value: ""
           - name: ZBX_JAVAGATEWAY
             value: "zabbix-java-gateway"
           - name: ZBX_JAVAGATEWAYPORT
             value: "10052"
           - name: ZBX_STARTJAVAPOLLERS
             value: "5"
-          - name: ZBX_STARTVMWARECOLLECTORS
-            value: ""
-          - name: ZBX_VMWAREFREQUENCY
-            value: ""
-          - name: ZBX_VMWAREPERFFREQUENCY
-            value: ""
-          - name: ZBX_VMWARECACHESIZE
-            value: ""
-          - name: ZBX_VMWARETIMEOUT
-            value: ""
-          - name: ZBX_HOUSEKEEPINGFREQUENCY
-            value: ""
-          - name: ZBX_CACHESIZE
-            value: ""
-          - name: ZBX_STARTDBSYNCERS
-            value: ""
-          - name: ZBX_HISTORYCACHESIZE
-            value: ""
-          - name: ZBX_HISTORYINDEXCACHESIZE
-            value: ""
           - name: ZBX_TIMEOUT
             value: "4"
-          - name: ZBX_TRAPPERTIMEOUT
-            value: ""
-          - name: ZBX_UNREACHABLEPERIOD
-            value: ""
-          - name: ZBX_UNAVAILABLEDELAY
-            value: ""
-          - name: ZBX_UNREACHABLEDELAY
-            value: ""
-          - name: ZBX_LOGSLOWQUERIES
-          - name: ZBX_LOADMODULE
-            value: ""
-          - name: ZBX_TLSCONNECT
-            value: ""
-          - name: ZBX_TLSACCEPT
-            value: ""
-          - name: ZBX_TLSCAFILE
-            value: ""
-          - name: ZBX_TLSCRLFILE
-            value: ""
-          - name: ZBX_TLSSERVERCERTISSUER
-            value: ""
-          - name: ZBX_TLSSERVERCERTSUBJECT
-            value: ""
-          - name: ZBX_TLSCERTFILE
-            value: ""
-          - name: ZBX_TLSKEYFILE
-            value: ""
-          - name: ZBX_TLSPSKIDENTITY
-            value: ""
-          - name: ZBX_TLSPSKFILE
-            value: ""
-          - name: ZBX_TLSCIPHERALL
-            value: ""
-          - name: ZBX_TLSCIPHERALL13
-            value: ""
-          - name: ZBX_TLSCIPHERCERT
-            value: ""
-          - name: ZBX_TLSCIPHERCERT13
-            value: ""
-          - name: ZBX_TLSCIPHERPSK
-            value: ""
-          - name: ZBX_TLSCIPHERPSK13
-            value: ""
           - name: DEBUG_MODE
             value: "false"
           volumeMounts:
           - mountPath: "/var/lib/zabbix/db_data"
             name: proxy-sqlite-data
-          securityContext:
-            capabilities: {}
-            privileged: false
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -893,7 +679,6 @@ metadata:
 spec:
   strategy:
     type: Recreate
-    rollingUpdate: null
   selector:
     matchLabels:
       name: zabbix-proxy-mysql
@@ -996,14 +781,6 @@ spec:
             value: "/tmp/secrets/client-cert.pem"
           - name: ZBX_DBTLSKEYFILE
             value: "/tmp/secrets/client-key.pem"
-          - name: ZBX_DBTLSCIPHER
-            value: ""
-          - name: ZBX_DBTLSCIPHER13
-            value: ""
-          - name: ZBX_VAULTAPPROLEID
-            value: ""
-          - name: ZBX_VAULTAPPSECRETID
-            value: ""
           - name: ZBX_PROXYMODE
             value: "0"
           - name: ZBX_SERVER_HOST
@@ -1014,104 +791,16 @@ spec:
             value: "0"
           - name: ZBX_LOGREMOTECOMMANDS
             value: "1"
-          - name: ZBX_HOSTNAMEITEM
-            value: ""
           - name: ZBX_DEBUGLEVEL
             value: "3"
-          - name: ZBX_PROXYLOCALBUFFER
-            value: ""
-          - name: ZBX_PROXYOFFLINEBUFFER
-            value: ""
-          - name: ZBX_PROXYCONFIGFREQUENCY
-            value: ""
-          - name: ZBX_DATASENDERFREQUENCY
-            value: ""
-          - name: ZBX_STARTPOLLERS
-            value: ""
-          - name: ZBX_STARTIPMIPOLLERS
-            value: ""
-          - name: ZBX_STARTPOLLERSUNREACHABLE
-            value: ""
-          - name: ZBX_STARTTRAPPERS
-            value: ""
-          - name: ZBX_STARTPINGERS
-            value: ""
-          - name: ZBX_STARTDISCOVERERS
-            value: ""
-          - name: ZBX_STARTHTTPPOLLERS
-            value: ""
           - name: ZBX_JAVAGATEWAY
             value: "zabbix-java-gateway"
           - name: ZBX_JAVAGATEWAYPORT
             value: "10052"
           - name: ZBX_STARTJAVAPOLLERS
             value: "5"
-          - name: ZBX_STARTVMWARECOLLECTORS
-            value: ""
-          - name: ZBX_VMWAREFREQUENCY
-            value: ""
-          - name: ZBX_VMWAREPERFFREQUENCY
-            value: ""
-          - name: ZBX_VMWARECACHESIZE
-            value: ""
-          - name: ZBX_VMWARETIMEOUT
-            value: ""
-          - name: ZBX_HOUSEKEEPINGFREQUENCY
-            value: ""
-          - name: ZBX_CACHESIZE
-            value: ""
-          - name: ZBX_STARTDBSYNCERS
-            value: ""
-          - name: ZBX_HISTORYCACHESIZE
-            value: ""
-          - name: ZBX_HISTORYINDEXCACHESIZE
-            value: ""
           - name: ZBX_TIMEOUT
             value: "4"
-          - name: ZBX_TRAPPERTIMEOUT
-            value: ""
-          - name: ZBX_UNREACHABLEPERIOD
-            value: ""
-          - name: ZBX_UNAVAILABLEDELAY
-            value: ""
-          - name: ZBX_UNREACHABLEDELAY
-            value: ""
-          - name: ZBX_LOGSLOWQUERIES
-            value: ""
-          - name: ZBX_LOADMODULE
-            value: ""
-          - name: ZBX_TLSCONNECT
-            value: ""
-          - name: ZBX_TLSACCEPT
-            value: ""
-          - name: ZBX_TLSCAFILE
-            value: ""
-          - name: ZBX_TLSCRLFILE
-            value: ""
-          - name: ZBX_TLSSERVERCERTISSUER
-            value: ""
-          - name: ZBX_TLSSERVERCERTSUBJECT
-            value: ""
-          - name: ZBX_TLSCERTFILE
-            value: ""
-          - name: ZBX_TLSKEYFILE
-            value: ""
-          - name: ZBX_TLSPSKIDENTITY
-            value: ""
-          - name: ZBX_TLSPSKFILE
-            value: ""
-          - name: ZBX_TLSCIPHERALL
-            value: ""
-          - name: ZBX_TLSCIPHERALL13
-            value: ""
-          - name: ZBX_TLSCIPHERCERT
-            value: ""
-          - name: ZBX_TLSCIPHERCERT13
-            value: ""
-          - name: ZBX_TLSCIPHERPSK
-            value: ""
-          - name: ZBX_TLSCIPHERPSK13
-            value: ""
           - name: DEBUG_MODE
             value: "false"
           volumeMounts:
@@ -1121,9 +810,6 @@ spec:
           - mountPath: "/run/secrets"
             name: mysql-credentials
             readOnly: true
-          securityContext:
-            capabilities: {}
-            privileged: false
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -1177,13 +863,8 @@ spec:
             value: "3"
           - name: ZBX_DEBUGLEVEL
             value: "info"
-          - name: JDK_JAVA_OPTIONS
-            value: ""
           - name: DEBUG_MODE
             value: "false"
-          securityContext:
-            capabilities: {}
-            privileged: false
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -1239,21 +920,12 @@ spec:
             value: "3"
           - name: ZBX_TIMEOUT
             value: "3"
-          - name: ZBX_TLSACCEPT
-            value: ""
-          - name: ZBX_TLSCAFILE
-            value: ""
-          - name: ZBX_TLSCERTFILE
-            value: ""
-          - name: ZBX_TLSKEYFILE
-            value: ""
           - name: DEBUG_MODE
             value: "false"
           securityContext:
             capabilities:
               add:
               - SYS_ADMIN
-            privileged: false
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -1341,82 +1013,17 @@ spec:
               value: "zabbix-server"
             - name: ZBX_PASSIVE_ALLOW
               value: "true"
-            - name: ZBX_PASSIVESERVERS
-              value: ""
             - name: ZBX_ACTIVE_ALLOW
               value: "true"
-            - name: ZBX_ACTIVESERVERS
-              value: ""
-            - name: ZBX_STARTAGENTS
-              value: ""
             - name: ZBX_HOSTNAME
               valueFrom:
                fieldRef:
                  fieldPath: spec.nodeName
-            - name: ZBX_HOSTNAMEITEM
-              value: ""
-            - name: ZBX_METADATA
-              value: ""
-            - name: ZBX_METADATAITEM
-              value: ""
-            - name: ZBX_TIMEOUT
-              value: ""
-            - name: ZBX_BUFFERSEND
-              value: ""
-            - name: ZBX_BUFFERSIZE
-              value: ""
-            - name: ZBX_MAXLINESPERSECOND
-              value: ""
-            - name: ZBX_ALIAS_0
-              value: ""
             - name: ZBX_UNSAFEUSERPARAMETERS
               value: "0"
-            - name: ZBX_USERPARAMETER_0
-              value: ""
-            - name: ZBX_LOADMODULE
-              value: ""
-            - name: ZBX_HOSTINTERFACE
-              value: ""
-            - name: ZBX_HOSTINTERFACEITEM
-              value: ""
-            - name: ZBX_REFRESHACTIVECHECKS
-              value: ""
             - name: DEBUG_MODE
               value: "3"
-            - name: ZBX_TLSCONNECT
-              value: ""
-            - name: ZBX_TLSACCEPT
-              value: ""
-            - name: ZBX_TLSCAFILE
-              value: ""
-            - name: ZBX_TLSCRLFILE
-              value: ""
-            - name: ZBX_TLSSERVERCERTISSUER
-              value: ""
-            - name: ZBX_TLSSERVERCERTSUBJECT
-              value: ""
-            - name: ZBX_TLSCERTFILE
-              value: ""
-            - name: ZBX_TLSKEYFILE
-              value: ""
-            - name: ZBX_TLSPSKIDENTITY
-              value: ""
-            - name: ZBX_TLSPSKFILE
-              value: ""
-            - name: ZBX_TLSCIPHERALL
-              value: ""
-            - name: ZBX_TLSCIPHERALL13
-              value: ""
-            - name: ZBX_TLSCIPHERCERT
-              value: ""
-            - name: ZBX_TLSCIPHERCERT13
-              value: ""
-            - name: ZBX_TLSCIPHERPSK
-              value: ""
-            - name: ZBX_TLSCIPHERPSK13
-              value: ""
           securityContext:
-            capabilities: {}
             privileged: true
             readOnlyRootFilesystem: false
             runAsNonRoot: true
@@ -1437,23 +1044,18 @@ spec:
         - name: dev-volume
           hostPath:
             path: /dev
-            type: ''
         - name: procfs-volume
           hostPath:
             path: /proc
-            type: ''
         - name: boot-volume
           hostPath:
             path: /boot
-            type: ''
         - name: run-volume
           hostPath:
             path: /run
-            type: ''
         - name: var-run-volume
           hostPath:
             path: /var/run
-            type: ''
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

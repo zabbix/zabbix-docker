@@ -187,6 +187,8 @@ services:
      required: true
    - path: ${ENV_VARS_DIRECTORY}/.env_srv
      required: true
+   - path: ${ENV_VARS_DIRECTORY}/.env_srv_override
+     required: false
   environment:
    - MYSQL_ROOT_PASSWORD_FILE=/run/secrets/MYSQL_ROOT_PASSWORD
   secrets:
@@ -232,6 +234,8 @@ services:
      required: true
    - path: ${ENV_VARS_DIRECTORY}/.env_srv
      required: true
+   - path: ${ENV_VARS_DIRECTORY}/.env_srv_override
+     required: false
   secrets:
    - POSTGRES_USER
    - POSTGRES_PASSWORD
@@ -403,6 +407,8 @@ services:
      required: true
    - path: ${ENV_VARS_DIRECTORY}/.env_prx_mysql
      required: true
+   - path: ${ENV_VARS_DIRECTORY}/.env_prx_mysql_override
+     required: false
   environment:
    - MYSQL_ROOT_PASSWORD_FILE=/run/secrets/MYSQL_ROOT_PASSWORD
   secrets:
