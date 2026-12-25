@@ -62,14 +62,6 @@ func ServiceArgs(args []string, service string) ([]string, bool) {
 	return nil, false
 }
 
-func resolveCommand(args []string, binary string) []string {
-	if serviceArgs, startsService := ServiceArgs(args, binary); startsService {
-		return append([]string{binary}, serviceArgs...)
-	}
-
-	return args
-}
-
 // Execute hands control over to args with the given environment.
 func Execute(args []string, env Environment) error {
 	if len(args) == 0 {
@@ -88,15 +80,14 @@ func Execute(args []string, env Environment) error {
 // untouched.
 func Service(binary string, prepare func(Environment) error) Entrypoint {
 	return func(env Environment, args []string) error {
-		command := resolveCommand(args, binary)
-
-		if command[0] == binary {
-			if err := prepare(env); err != nil {
-				return err
-			}
+		serviceArgs, startsService := ServiceArgs(args, binary)
+		if !startsService {
+			return Execute(args, env)
 		}
-
-		return Execute(command, env)
+		if err := prepare(env); err != nil {
+			return err
+		}
+		return Execute(append([]string{binary}, serviceArgs...), env)
 	}
 }
 

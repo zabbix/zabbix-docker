@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/testutil"
 )
 
 func TestMixedHistorySchemas(t *testing.T) {
@@ -48,23 +49,27 @@ func TestMixedHistorySchemas(t *testing.T) {
 }
 
 func TestElasticsearchOptions(t *testing.T) {
-	for _, raw := range []string{`{}`, `null`, `{"create":true,"cluster":"x"}`, `{"create":true,"shards":0}`, `{"create":true,"replicas":-1}`, `{"create":false} {}`} {
-		t.Run(raw, func(t *testing.T) {
-			env := bootstrap.Environment{"ZBX_HISTORYPROVIDER_0": `{"provider":"elasticsearch","url":"http://unused:9200","types":["str"]}`, "ZBX_HISTORYPROVIDER_0_SCHEMA": raw}
-			prepareCADirs(t, env)
-			if _, err := PrepareHistory(env); err == nil {
-				t.Fatal("invalid schema accepted")
-			}
+	const provider = `{"provider":"elasticsearch","url":"http://unused:9200","types":["str"]}`
+	for _, test := range []struct{ raw, want string }{
+		{`{}`, "_SCHEMA requires an explicit boolean create"},
+		{`null`, "_SCHEMA requires an explicit boolean create"},
+		{`{"create":true,"cluster":"x"}`, `unknown field "cluster"`},
+		{`{"create":true,"shards":0}`, "shards must be positive"},
+		{`{"create":true,"replicas":-1}`, "replicas non-negative"},
+		{`{"create":false} {}`, "_SCHEMA must contain one JSON object"},
+	} {
+		t.Run(test.raw, func(t *testing.T) {
+			env := bootstrap.Environment{"ZBX_HISTORYPROVIDER_0": provider, "ZBX_HISTORYPROVIDER_0_SCHEMA": test.raw}
+			_, err := PrepareHistory(env)
+			testutil.CheckError(t, err, test.want)
 		})
 	}
 	for _, value := range []string{`"daily"`, `2`} {
 		env := bootstrap.Environment{"ZBX_HISTORYPROVIDER_0": `{"provider":"elasticsearch","url":"http://unused:9200","types":["str"],"date_index":` + value + `}`, "ZBX_HISTORYPROVIDER_0_SCHEMA": `{"create":true}`}
-		prepareCADirs(t, env)
-		if _, err := PrepareHistory(env); err == nil {
-			t.Fatal("invalid date_index accepted")
-		}
+		_, err := PrepareHistory(env)
+		testutil.CheckError(t, err, "date_index must be boolean or 0/1")
 	}
-	env := bootstrap.Environment{"ZBX_HISTORYPROVIDER_0": `{"provider":"elasticsearch","url":"http://unused:9200","types":["str"]}`}
+	env := bootstrap.Environment{"ZBX_HISTORYPROVIDER_0": provider}
 	if count, err := PrepareHistory(env); err != nil || count != 0 {
 		t.Fatalf("provider without _SCHEMA: count=%d error=%v", count, err)
 	}

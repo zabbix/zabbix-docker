@@ -39,11 +39,6 @@ func TestConfigureJSONHistoryProviders(t *testing.T) {
 func TestPrepareWritesJSONHistoryProviderReferences(t *testing.T) {
 	homeDir := t.TempDir()
 	configDir := t.TempDir()
-	for _, dir := range []string{filepath.Join(homeDir, "ssl", "ssl_ca"), filepath.Join(homeDir, "ssl", "ssl_ca_internal")} {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
 	for _, filename := range []string{"zabbix_server_modules.conf", "zabbix_server_history_storage.conf"} {
 		if err := os.WriteFile(filepath.Join(configDir, filename), nil, 0o644); err != nil {
 			t.Fatal(err)
@@ -52,7 +47,6 @@ func TestPrepareWritesJSONHistoryProviderReferences(t *testing.T) {
 	env := bootstrap.Environment{
 		"ZABBIX_USER_HOME_DIR":  homeDir,
 		"ZABBIX_CONF_DIR":       configDir,
-		"ZBX_SSLCALOCATION":     filepath.Join(homeDir, "ssl", "ssl_ca_internal"),
 		"ZBX_HISTORYPROVIDER_0": `{"provider":"elasticsearch","types":["uint"],"url":"http://elasticsearch:9200"}`,
 		"ZBX_HISTORYPROVIDER_1": "sql;value_types=dbl",
 	}

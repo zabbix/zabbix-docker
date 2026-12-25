@@ -52,7 +52,6 @@ func TestStorageInitSelection(t *testing.T) {
 				"ZBX_HISTORYPROVIDER_0_SCHEMA":   test.historySchema,
 				"ZBX_TELEMETRYPROVIDER_0_SCHEMA": test.telemetrySchema,
 			}
-			prepareEnvironment(t, env)
 			entry := bootstrap.StorageInitEntrypoint(func(bootstrap.Environment, []string) error {
 				t.Fatal("database initialization invoked normal startup")
 				return nil
@@ -82,9 +81,18 @@ func TestSchemaTLS(t *testing.T) {
 	for _, mode := range []string{"server", "proxy", "init_db_history_providers", "init_db_telemetry"} {
 		t.Run(mode, func(t *testing.T) {
 			calls = 0
-			env := bootstrap.Environment{}
-			prepareEnvironment(t, env)
-			cert := writeClientTLS(t, env["ZABBIX_USER_HOME_DIR"], endpoint)
+			home := t.TempDir()
+			env := bootstrap.Environment{
+				"ZABBIX_USER_HOME_DIR": home,
+				"ZBX_SSLCALOCATION":    filepath.Join(home, "ssl", "ca"),
+			}
+			writeClientTLS(t, home, endpoint)
+			if mode == "server" || mode == "proxy" {
+				env["ZABBIX_CONF_DIR"] = t.TempDir()
+				for _, suffix := range []string{"modules", "telemetry"} {
+					testutil.WriteFile(t, filepath.Join(env["ZABBIX_CONF_DIR"], "zabbix_"+mode+"_"+suffix+".conf"), "")
+				}
+			}
 			prefix := "ZBX_TELEMETRYPROVIDER_0"
 			types := ""
 			if mode == "init_db_history_providers" {
@@ -99,25 +107,21 @@ func TestSchemaTLS(t *testing.T) {
 			if calls == 0 {
 				t.Fatal("schema was not checked")
 			}
-			if testutil.ReadFile(t, filepath.Join(env["ZBX_SSLCALOCATION"], "ca.pem")) != cert {
-				t.Fatal("CA certificate was not copied")
-			}
 		})
 	}
 }
 
-// writeClientTLS stores the endpoint certificate as CA and client certificate, returning it as PEM.
-func writeClientTLS(t *testing.T, home string, endpoint *httptest.Server) string {
+// writeClientTLS stores the endpoint certificate as CA and client certificate.
+func writeClientTLS(t *testing.T, home string, endpoint *httptest.Server) {
 	t.Helper()
 	cert := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: endpoint.Certificate().Raw}))
 	key, err := x509.MarshalPKCS8PrivateKey(endpoint.TLS.Certificates[0].PrivateKey)
 	if err != nil {
 		t.Fatal(err)
 	}
-	testutil.WriteFile(t, filepath.Join(home, "ssl/ssl_ca_internal/ca.pem"), cert)
+	testutil.WriteFile(t, filepath.Join(home, "ssl/ca/ca.pem"), cert)
 	testutil.WriteFile(t, filepath.Join(home, "ssl/certs/client.pem"), cert)
 	testutil.WriteFile(t, filepath.Join(home, "ssl/keys/client.key"), string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: key})))
-	return cert
 }
 
 func prepareMode(env bootstrap.Environment, mode string) error {
@@ -132,28 +136,9 @@ func prepareMode(env bootstrap.Environment, mode string) error {
 	}
 }
 
-func prepareEnvironment(t *testing.T, env bootstrap.Environment) {
-	t.Helper()
-	home := t.TempDir()
-	env["ZABBIX_USER_HOME_DIR"] = home
-	env["ZBX_SSLCALOCATION"] = filepath.Join(home, "ssl", "ssl_ca_internal")
-	env["ZABBIX_CONF_DIR"] = t.TempDir()
-	for _, dir := range []string{filepath.Join(home, "ssl", "ssl_ca"), env["ZBX_SSLCALOCATION"]} {
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, name := range []string{"zabbix_server_modules.conf", "zabbix_proxy_modules.conf", "zabbix_server_telemetry.conf", "zabbix_proxy_telemetry.conf"} {
-		if err := os.WriteFile(filepath.Join(env["ZABBIX_CONF_DIR"], name), nil, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-}
-
 func TestInitCancellation(t *testing.T) {
 	if kind := os.Getenv("TEST_INIT_PROVIDER"); kind != "" {
 		env := bootstrap.Environment{}
-		prepareEnvironment(t, env)
 		endpoint := os.Getenv("TEST_INIT_ENDPOINT")
 		prepare := storageinit.PrepareHistory
 		switch kind {

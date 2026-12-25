@@ -73,36 +73,31 @@ func buildCommand(env bootstrap.Environment, logConfig string, extraArgs []strin
 		}
 	}
 
-	javaOpts := []string{
+	command := []string{
+		env.ValueOrDefaultNonEmpty("JAVA", "/usr/bin/java"),
 		"-server",
 		"-Dlogback.configurationFile=" + logConfig,
 	}
-
-	javaOpts = append(javaOpts, extraArgs...)
-
-	zabbixOpts := []string{
-		"-Dsun.rmi.transport.tcp.responseTimeout=" + env["ZBX_TIMEOUT"] + "000",
-		"-Dzabbix.listenPort=" + env.ValueOrDefaultNonEmpty("ZBX_LISTEN_PORT", "10052"),
-		"-Dzabbix.timeout=" + env["ZBX_TIMEOUT"],
-	}
+	command = append(command, extraArgs...)
+	command = append(command,
+		"-classpath", javaClasspath,
+		"-Dsun.rmi.transport.tcp.responseTimeout="+env["ZBX_TIMEOUT"]+"000",
+		"-Dzabbix.listenPort="+env.ValueOrDefaultNonEmpty("ZBX_LISTEN_PORT", "10052"),
+		"-Dzabbix.timeout="+env["ZBX_TIMEOUT"],
+	)
 
 	if value := env["ZBX_LISTEN_IP"]; value != "" {
-		zabbixOpts = append(zabbixOpts, "-Dzabbix.listenIP="+value)
+		command = append(command, "-Dzabbix.listenIP="+value)
 	}
 	if value := env["ZBX_SERVER"]; value != "" {
-		zabbixOpts = append(zabbixOpts, "-Dzabbix.server="+value)
+		command = append(command, "-Dzabbix.server="+value)
 	}
 	if value := env["ZBX_START_POLLERS"]; value != "" {
-		zabbixOpts = append(zabbixOpts, "-Dzabbix.startPollers="+value)
+		command = append(command, "-Dzabbix.startPollers="+value)
 	}
 	if value := env["ZBX_PROPERTIES_FILE"]; value != "" {
-		zabbixOpts = append(zabbixOpts, "-Dzabbix.propertiesFile="+value)
+		command = append(command, "-Dzabbix.propertiesFile="+value)
 	}
-
-	command := []string{env.ValueOrDefaultNonEmpty("JAVA", "/usr/bin/java")}
-	command = append(command, javaOpts...)
-	command = append(command, "-classpath", javaClasspath)
-	command = append(command, zabbixOpts...)
 
 	return append(command, javaMainClass)
 }
