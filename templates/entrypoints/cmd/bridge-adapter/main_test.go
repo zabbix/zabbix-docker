@@ -36,10 +36,7 @@ func TestPrepareService(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	data, err := os.ReadFile(runtimePath)
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := testutil.ReadFile(t, runtimePath)
 	info, err := os.Stat(runtimePath)
 	if err != nil {
 		t.Fatal(err)
@@ -50,15 +47,12 @@ func TestPrepareService(t *testing.T) {
 	want := allowedMethodsTemplate +
 		"AllowedAPIMethods=${ZBX_ALLOWEDAPIMETHODS_0}\n" +
 		"AllowedAPIMethods=${ZBX_ALLOWEDAPIMETHODS_1}\n"
-	if string(data) != want {
+	if data != want {
 		t.Fatalf("runtime security configuration:\n%s\nwant:\n%s", data, want)
 	}
 
-	source, err := os.ReadFile(templatePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(source) != allowedMethodsTemplate {
+	source := testutil.ReadFile(t, templatePath)
+	if source != allowedMethodsTemplate {
 		t.Fatalf("security configuration template was modified: %q", source)
 	}
 
@@ -192,17 +186,17 @@ func TestPrepareServiceWithReadOnlyConfig(t *testing.T) {
 	if err := prepareService(env, runtimePath); err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(runtimePath)
+	data := testutil.ReadFile(t, runtimePath)
 	want := allowedMethodsTemplate + "AllowedAPIMethods=${ZBX_ALLOWEDAPIMETHODS_0}\n"
-	if err != nil || string(data) != want {
-		t.Fatalf("runtime configuration = %q, error = %v", data, err)
+	if data != want {
+		t.Fatalf("runtime configuration = %q", data)
 	}
 	entries, err := os.ReadDir(configDir)
 	if err != nil || len(entries) != 1 || entries[0].Name() != allowedMethodsConfigFile {
 		t.Fatalf("configuration directory was modified: %v, error = %v", entries, err)
 	}
-	data, err = os.ReadFile(templatePath)
-	if err != nil || string(data) != allowedMethodsTemplate {
-		t.Errorf("configuration template was modified: %q, error = %v", data, err)
+	data = testutil.ReadFile(t, templatePath)
+	if data != allowedMethodsTemplate {
+		t.Errorf("configuration template was modified: %q", data)
 	}
 }

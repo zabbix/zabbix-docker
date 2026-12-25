@@ -4,11 +4,11 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/testutil"
 )
 
 func TestMergeParameterValues(t *testing.T) {
@@ -45,11 +45,8 @@ func TestMergeParameterValues(t *testing.T) {
 			if err := MergeParameterValues(path, "DenyKey", test.value); err != nil {
 				t.Fatal(err)
 			}
-			data, err := os.ReadFile(path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(data) != test.want {
+			data := testutil.ReadFile(t, path)
+			if data != test.want {
 				t.Fatalf("config:\n%q\nwant:\n%q", data, test.want)
 			}
 			info, err := os.Stat(path)
@@ -101,15 +98,12 @@ func TestUpdateIndexedParameter(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := testutil.ReadFile(t, path)
 	want := "# HistoryProvider=\n" +
 		"HistoryProvider=${ZBX_HISTORYPROVIDER_0}\n" +
 		"HistoryProvider=${ZBX_HISTORYPROVIDER_1}\n" +
 		"Other=value\n"
-	if string(data) != want {
+	if data != want {
 		t.Fatalf("config:\n%s\nwant:\n%s", data, want)
 	}
 	if env["ZBX_HISTORYPROVIDER_0"] == "" || env["ZBX_HISTORYPROVIDER_1"] == "" {
@@ -118,42 +112,7 @@ func TestUpdateIndexedParameter(t *testing.T) {
 }
 
 func TestUpdateIndexedParameterValidation(t *testing.T) {
-	tests := []struct {
-		name string
-		env  bootstrap.Environment
-		want string
-	}{
-		{
-			name: "legacy variable",
-			env:  bootstrap.Environment{"ZBX_ALIAS": "custom:system.hostname"},
-			want: "ZBX_ALIAS is not supported",
-		},
-		{
-			name: "empty legacy variable",
-			env:  bootstrap.Environment{"ZBX_ALIAS": ""},
-			want: "ZBX_ALIAS is not supported",
-		},
-		{
-			name: "empty indexed variable",
-			env:  bootstrap.Environment{"ZBX_ALIAS_0": ""},
-			want: "ZBX_ALIAS_0 must not be empty",
-		},
-		{
-			name: "missing index",
-			env: bootstrap.Environment{
-				"ZBX_ALIAS_0": "custom.one:system.hostname",
-				"ZBX_ALIAS_2": "custom.two:system.uname",
-			},
-			want: "ZBX_ALIAS_2 uses index 2, but index 1 is missing",
-		},
-	}
-
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			err := UpdateIndexedParameter(test.env, "unused.conf", "Alias", "ZBX_ALIAS")
-			if err == nil || !strings.Contains(err.Error(), test.want) {
-				t.Fatalf("error = %v, want containing %q", err, test.want)
-			}
-		})
-	}
+	env := bootstrap.Environment{"ZBX_ALIAS": "custom:system.hostname"}
+	err := UpdateIndexedParameter(env, "unused.conf", "Alias", "ZBX_ALIAS")
+	testutil.CheckError(t, err, "ZBX_ALIAS is not supported")
 }

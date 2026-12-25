@@ -1,7 +1,6 @@
 package main
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -39,13 +38,13 @@ func TestPrepareServiceWindows(t *testing.T) {
 	if _, found := env["ZABBIX_CONF_DIR"]; found {
 		t.Fatal("ZABBIX_CONF_DIR was not removed")
 	}
-	aliases, err := os.ReadFile(filepath.Join(configDir, "zabbix_agentd_aliases.conf"))
-	if err != nil || !strings.Contains(string(aliases), "Alias=${ZBX_ALIAS_0}") {
-		t.Fatalf("alias config: %s, %v", aliases, err)
+	aliases := testutil.ReadFile(t, filepath.Join(configDir, "zabbix_agentd_aliases.conf"))
+	if !strings.Contains(aliases, "Alias=${ZBX_ALIAS_0}") {
+		t.Fatalf("alias config: %s", aliases)
 	}
-	performanceCounters, err := os.ReadFile(filepath.Join(configDir, "zabbix_agentd_perf_counters.conf"))
-	if err != nil || !strings.Contains(string(performanceCounters), "PerfCounter=${ZBX_PERFCOUNTER_0}") ||
-		!strings.Contains(string(performanceCounters), "PerfCounterEn=${ZBX_PERFCOUNTEREN_0}") {
-		t.Fatalf("performance counter config: %s, %v", performanceCounters, err)
+	performanceCounters := testutil.ReadFile(t, filepath.Join(configDir, "zabbix_agentd_perf_counters.conf"))
+	if !strings.Contains(performanceCounters, "PerfCounter=${ZBX_PERFCOUNTER_0}") ||
+		!strings.Contains(performanceCounters, "PerfCounterEn=${ZBX_PERFCOUNTEREN_0}") {
+		t.Fatalf("performance counter config: %s", performanceCounters)
 	}
 }

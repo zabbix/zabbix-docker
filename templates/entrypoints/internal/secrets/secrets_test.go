@@ -44,9 +44,9 @@ func TestWithServiceMaterializesInlineBeforePreparation(t *testing.T) {
 	if certFile != want {
 		t.Fatalf("ZBX_TLSCERTFILE=%q, want %q", certFile, want)
 	}
-	data, err := os.ReadFile(want)
-	if err != nil || string(data) != "certificate" {
-		t.Fatalf("generated secret=%q, %v", data, err)
+	data := testutil.ReadFile(t, want)
+	if data != "certificate" {
+		t.Fatalf("generated secret=%q", data)
 	}
 	info, err := os.Stat(want)
 	if err != nil {
@@ -222,8 +222,8 @@ func TestResolveSecretsPreparesConfiguredGlobalCA(t *testing.T) {
 	if env["ZBX_SSLCALOCATION"] != target {
 		t.Fatalf("ZBX_SSLCALOCATION=%q, want %q", env["ZBX_SSLCALOCATION"], target)
 	}
-	if data, err := os.ReadFile(filepath.Join(target, "root.pem")); err != nil || string(data) != "certificate" {
-		t.Fatalf("global CA=%q, %v", data, err)
+	if data := testutil.ReadFile(t, filepath.Join(target, "root.pem")); data != "certificate" {
+		t.Fatalf("global CA=%q", data)
 	}
 }
 
@@ -274,8 +274,8 @@ func TestResolveSecretsUsesDedicatedAPMCADirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	target := filepath.Join(internal, "apm", "ca")
-	if data, err := os.ReadFile(filepath.Join(target, "apm.pem")); err != nil || string(data) != "apm" {
-		t.Fatalf("APM CA=%q, %v", data, err)
+	if data := testutil.ReadFile(t, filepath.Join(target, "apm.pem")); data != "apm" {
+		t.Fatalf("APM CA=%q", data)
 	}
 	if _, err := os.Stat(filepath.Join(target, "global.pem")); !os.IsNotExist(err) {
 		t.Fatalf("global CA was copied into the APM CA directory: %v", err)
@@ -407,8 +407,8 @@ func TestResolveSecretsAcceptsProjectedVolumeLayout(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(certs, "..2026_11_06")); !os.IsNotExist(err) {
 		t.Fatalf("unexpected Kubernetes data directory: %v", err)
 	}
-	if data, err := os.ReadFile(filepath.Join(internal, "ssl", "ca", "file.pem")); err != nil || string(data) != "data" {
-		t.Fatalf("managed CA file=%q, %v", data, err)
+	if data := testutil.ReadFile(t, filepath.Join(internal, "ssl", "ca", "file.pem")); data != "data" {
+		t.Fatalf("managed CA file=%q", data)
 	}
 }
 
@@ -570,9 +570,9 @@ func TestResolveSecretsCopiesVaultTLSFilesOutsideSharedLocations(t *testing.T) {
 		filepath.Join(keyDir, "team", "web.key"):       "web private key",
 		filepath.Join(keyDir, "ZBX_VAULTTLSKEYFILE"):   "vault private key",
 	} {
-		data, err := os.ReadFile(path)
-		if err != nil || string(data) != want {
-			t.Fatalf("%s=%q, %v; want %q", path, data, err, want)
+		data := testutil.ReadFile(t, path)
+		if data != want {
+			t.Fatalf("%s=%q; want %q", path, data, want)
 		}
 	}
 	if env["ZBX_VAULTTLSCERTFILE"] != filepath.Join(certDir, "ZBX_VAULTTLSCERTFILE") ||

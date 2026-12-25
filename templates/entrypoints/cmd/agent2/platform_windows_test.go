@@ -1,7 +1,6 @@
 package main
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -44,29 +43,23 @@ func TestPrepareServiceWindows(t *testing.T) {
 	if env["POSTGRES_PASSWORD"] != "password" {
 		t.Fatal("Windows entrypoint removed a non-ZABBIX variable")
 	}
-	data, err := os.ReadFile(filepath.Join(pluginDirectory, "mongodb.conf"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := testutil.ReadFile(t, filepath.Join(pluginDirectory, "mongodb.conf"))
 	want := filepath.Join(homeDir, "zabbix-agent2-plugin", "mongodb.exe")
-	if !strings.Contains(string(data), "Plugins.MongoDB.System.Path="+want) {
+	if !strings.Contains(data, "Plugins.MongoDB.System.Path="+want) {
 		t.Fatalf("MongoDB plugin path is missing from config: %s", data)
 	}
-	data, err = os.ReadFile(filepath.Join(pluginDirectory, "ceph.conf"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data = testutil.ReadFile(t, filepath.Join(pluginDirectory, "ceph.conf"))
 	want = filepath.Join(homeDir, "zabbix-agent2-plugin", "ceph.exe")
-	if !strings.Contains(string(data), "Plugins.Ceph.System.Path="+want) {
+	if !strings.Contains(data, "Plugins.Ceph.System.Path="+want) {
 		t.Fatalf("Ceph plugin path is missing from config: %s", data)
 	}
-	aliases, err := os.ReadFile(filepath.Join(configDir, "zabbix_agent2_aliases.conf"))
-	if err != nil || !strings.Contains(string(aliases), "Alias=${ZBX_ALIAS_0}") {
-		t.Fatalf("alias config: %s, %v", aliases, err)
+	aliases := testutil.ReadFile(t, filepath.Join(configDir, "zabbix_agent2_aliases.conf"))
+	if !strings.Contains(aliases, "Alias=${ZBX_ALIAS_0}") {
+		t.Fatalf("alias config: %s", aliases)
 	}
-	performanceCounters, err := os.ReadFile(filepath.Join(configDir, "zabbix_agent2_perf_counters.conf"))
-	if err != nil || !strings.Contains(string(performanceCounters), "PerfCounter=${ZBX_PERFCOUNTER_0}") ||
-		!strings.Contains(string(performanceCounters), "PerfCounterEn=${ZBX_PERFCOUNTEREN_0}") {
-		t.Fatalf("performance counter config: %s, %v", performanceCounters, err)
+	performanceCounters := testutil.ReadFile(t, filepath.Join(configDir, "zabbix_agent2_perf_counters.conf"))
+	if !strings.Contains(performanceCounters, "PerfCounter=${ZBX_PERFCOUNTER_0}") ||
+		!strings.Contains(performanceCounters, "PerfCounterEn=${ZBX_PERFCOUNTEREN_0}") {
+		t.Fatalf("performance counter config: %s", performanceCounters)
 	}
 }

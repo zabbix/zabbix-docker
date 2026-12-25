@@ -1,8 +1,9 @@
 package bootstrap
 
 import (
-	"strings"
 	"testing"
+
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/testutil"
 )
 
 func TestCollectIndexedUsesTheLongestPrefix(t *testing.T) {
@@ -21,25 +22,29 @@ func TestCollectIndexedUsesTheLongestPrefix(t *testing.T) {
 
 func TestCollectIndexedValidation(t *testing.T) {
 	tests := []struct {
-		name   string
-		env    Environment
-		strict bool
-		want   string
+		name string
+		env  Environment
+		want string
 	}{
 		{name: "unindexed", env: Environment{"ZBX_ALIAS": "value"}, want: "ZBX_ALIAS is not supported"},
+		{name: "empty unindexed", env: Environment{"ZBX_ALIAS": ""}, want: "ZBX_ALIAS is not supported"},
 		{name: "empty", env: Environment{"ZBX_ALIAS_0": ""}, want: "ZBX_ALIAS_0 must not be empty"},
 		{name: "gap", env: Environment{"ZBX_ALIAS_1": "value"}, want: "index 0 is missing"},
-		{name: "strict suffix", env: Environment{"ZBX_ALIAS_BAD": "value"}, strict: true,
-			want: "invalid indexed variable ZBX_ALIAS_BAD"},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := CollectIndexed(test.env, []string{"ZBX_ALIAS"}, test.strict)
-			if err == nil || !strings.Contains(err.Error(), test.want) {
-				t.Fatalf("error = %v, want containing %q", err, test.want)
-			}
+			_, err := CollectIndexed(test.env, []string{"ZBX_ALIAS"}, false)
+			testutil.CheckError(t, err, test.want)
 		})
+	}
+}
+
+func TestCollectIndexedRejectsInvalidSuffix(t *testing.T) {
+	for _, suffix := range []string{"BAD", "01", "O1", " 0", "1a"} {
+		name := "ZBX_ALIAS_" + suffix
+		_, err := CollectIndexed(Environment{name: "value"}, []string{"ZBX_ALIAS"}, true)
+		testutil.CheckError(t, err, "invalid indexed variable "+name)
 	}
 }
 
