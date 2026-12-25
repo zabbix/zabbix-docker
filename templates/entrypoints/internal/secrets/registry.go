@@ -156,9 +156,9 @@ func (p *plan) addDatabase(env bootstrap.Environment, component Component) {
 }
 
 func (p *plan) addVault(env bootstrap.Environment, component Component) {
-	active := env["ZBX_VAULT"] != ""
+	provider := env["ZBX_VAULT"]
 	for _, file := range sharedTLSFiles {
-		spec := fileSecretSpec{inline: file.vault, active: active}
+		spec := fileSecretSpec{inline: file.vault, active: provider != ""}
 		if isWeb(component) {
 			spec.category, spec.legacyDir = "vault", webCerts
 		} else {
@@ -167,7 +167,7 @@ func (p *plan) addVault(env bootstrap.Environment, component Component) {
 		}
 		p.files = append(p.files, spec)
 	}
-	p.addValues("vault", active, "VAULT_TOKEN", "ZBX_VAULTAPPROLEID", "ZBX_VAULTAPPSECRETID")
+	p.addValues("vault", provider == "HashiCorp", "VAULT_TOKEN", "ZBX_VAULTAPPROLEID", "ZBX_VAULTAPPSECRETID")
 	p.aliases = append(p.aliases,
 		secretAlias{legacy: "ZBX_VAULTCERTFILE", canonical: "ZBX_VAULTTLSCERTFILE"},
 		secretAlias{legacy: "ZBX_VAULTKEYFILE", canonical: "ZBX_VAULTTLSKEYFILE"},

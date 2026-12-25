@@ -150,41 +150,6 @@ func ResolveExternalFile(variable, path, category string) (string, error) {
 	return locateSecret(variable, path, filepath.Join(externalSecretsRoot, filepath.FromSlash(category)), false, "")
 }
 
-func prepareVaultTLSFiles(managed *managedSecrets, env bootstrap.Environment) error {
-	for _, file := range sharedTLSFiles {
-		if err := prepareVaultTLSFile(managed, env, file.vault+"FILE", file.location, file.category); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func prepareVaultTLSFile(managed *managedSecrets, env bootstrap.Environment, fileName, locationName, category string) error {
-	path := env[fileName]
-	if path == "" {
-		return nil
-	}
-
-	location := env[locationName]
-	if _, err := relativeTLSFile(env, fileName, locationName); err == nil {
-		return nil
-	}
-
-	paths, err := tlsDirectorySources(location)
-	if err != nil {
-		return err
-	}
-	target := filepath.FromSlash(category)
-	extras := []secretFile{{name: fileName, path: path}}
-	if err := managed.prepareDirectory(paths, target, extras); err != nil {
-		return fmt.Errorf("%s: %w", fileName, err)
-	}
-
-	env[locationName] = filepath.Join(internalSecretsRoot, target)
-	env[fileName] = filepath.Join(env[locationName], fileName)
-	return nil
-}
-
 func relativeTLSFile(env bootstrap.Environment, file, location string) (string, error) {
 	relative, err := filepath.Rel(env[location], env[file])
 	if err != nil || !filepath.IsLocal(relative) {
@@ -243,7 +208,7 @@ func (managed *managedSecrets) prepareDirectory(paths map[string]string, target 
 		}
 		data, err := os.ReadFile(path)
 		if err != nil {
-			return fmt.Errorf("read secret file %q: %w", path, err)
+			return fmt.Errorf("%s: read secret file %q: %w", name, path, err)
 		}
 		if err := managed.writeSecret(destination, data); err != nil {
 			return err

@@ -85,6 +85,8 @@ func TestSchemaTLS(t *testing.T) {
 			env := bootstrap.Environment{
 				"ZABBIX_USER_HOME_DIR": home,
 				"ZBX_SSLCALOCATION":    filepath.Join(home, "ssl", "ca"),
+				"ZBX_SSLCERTLOCATION":  filepath.Join(home, "ssl", "certs"),
+				"ZBX_SSLKEYLOCATION":   filepath.Join(home, "ssl", "keys"),
 			}
 			writeClientTLS(t, home, endpoint)
 			if mode == "server" || mode == "proxy" {

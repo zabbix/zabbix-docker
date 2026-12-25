@@ -58,6 +58,19 @@ func TestInitDBOnlyResolvesVaultForDatabaseCredentials(t *testing.T) {
 	testutil.CheckError(t, Resolve(env, ServerMySQL, InitDB), "VAULT_TOKEN_FILE")
 }
 
+func TestCyberArkIgnoresHashiCorpSecrets(t *testing.T) {
+	useSecretRoots(t)
+	env := bootstrap.Environment{
+		"ZBX_VAULT":                 "CyberArk",
+		"VAULT_TOKEN_FILE":          "missing",
+		"ZBX_VAULTAPPROLEID_FILE":   "missing",
+		"ZBX_VAULTAPPSECRETID_FILE": "missing",
+	}
+	if err := Resolve(env, ServerMySQL, Service); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestPostgresServerKeepsAdminCredentialsWithVault(t *testing.T) {
 	_, _, standard := useSecretRoots(t)
 	testutil.WriteFile(t, filepath.Join(standard, "admin-password"), "secret")

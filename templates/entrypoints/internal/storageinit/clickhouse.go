@@ -117,11 +117,11 @@ func clickHouseConnection(ctx context.Context, env bootstrap.Environment, fields
 	if conn.CADirectory == "" {
 		conn.CADirectory = env["ZBX_SSLCALOCATION"]
 	}
-	conn.CertFile, err = resolveTLSFile(env, conn.CertFile, "ZBX_SSLCERTLOCATION", "certs")
+	conn.CertFile, err = resolveTLSFile(env, conn.CertFile, "ZBX_SSLCERTLOCATION")
 	if err != nil {
 		return clickhouse.Connection{}, err
 	}
-	conn.KeyFile, err = resolveTLSFile(env, conn.KeyFile, "ZBX_SSLKEYLOCATION", "keys")
+	conn.KeyFile, err = resolveTLSFile(env, conn.KeyFile, "ZBX_SSLKEYLOCATION")
 	if err != nil {
 		return clickhouse.Connection{}, err
 	}
@@ -139,14 +139,11 @@ func clickHouseConnection(ctx context.Context, env bootstrap.Environment, fields
 	return conn, nil
 }
 
-func resolveTLSFile(env bootstrap.Environment, path, location, subdir string) (string, error) {
+func resolveTLSFile(env bootstrap.Environment, path, location string) (string, error) {
 	if path == "" {
 		return "", nil
 	}
 	dir := env[location]
-	if dir == "" && env["ZABBIX_USER_HOME_DIR"] != "" {
-		dir = filepath.Join(env["ZABBIX_USER_HOME_DIR"], "ssl", subdir)
-	}
 	if dir == "" && !filepath.IsAbs(path) {
 		return "", fmt.Errorf("%s is required for relative TLS files", location)
 	}
