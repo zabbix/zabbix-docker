@@ -158,12 +158,7 @@ func rewriteParameter(configPath, param string, values []string, preserveExistin
 	}
 
 	if insertAt >= 0 {
-		linesWithParams := make([]string, 0, len(updatedLines)+len(paramLines))
-		linesWithParams = append(linesWithParams, updatedLines[:insertAt]...)
-		linesWithParams = append(linesWithParams, paramLines...)
-		linesWithParams = append(linesWithParams, updatedLines[insertAt:]...)
-
-		updatedLines = linesWithParams
+		updatedLines = slices.Insert(updatedLines, insertAt, paramLines...)
 	} else if len(paramLines) > 0 {
 		if len(updatedLines) > 0 && updatedLines[len(updatedLines)-1] != "" {
 			updatedLines = append(updatedLines, "")

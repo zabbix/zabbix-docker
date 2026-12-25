@@ -31,6 +31,7 @@ func Run(env bootstrap.Environment) error {
 		return fmt.Errorf("read entrypoint hooks directory %s: %w", directory, err)
 	}
 
+	hookEnv := env.List()
 	for _, entry := range entries {
 		path := filepath.Join(directory, entry.Name())
 		info, err := os.Stat(path)
@@ -49,7 +50,7 @@ func Run(env bootstrap.Environment) error {
 		bootstrap.LogInfo("** Running entrypoint hook: %s", path)
 
 		hook := exec.Command(args[0], args[1:]...)
-		hook.Env = env.List()
+		hook.Env = hookEnv
 		hook.Stdin = os.Stdin
 		hook.Stdout = os.Stdout
 		hook.Stderr = os.Stderr
