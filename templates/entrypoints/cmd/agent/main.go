@@ -45,7 +45,7 @@ func prepareService(env bootstrap.Environment) error {
 		return err
 	}
 
-	config.ClearPrivateEnv(env)
+	bootstrap.ClearPrivateEnv(env, "ZABBIX_")
 
 	return nil
 }
