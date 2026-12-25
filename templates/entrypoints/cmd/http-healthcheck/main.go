@@ -1,9 +1,9 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/httpapi"
 )
 
 const requestTimeout = 2 * time.Second
@@ -68,40 +70,35 @@ func healthcheckURL(args []string, getenv func(string) string) (string, error) {
 }
 
 func checkHealth(client *http.Client, targetURL string) error {
-	endpoint, err := url.Parse(targetURL)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, targetURL, nil)
 	if err != nil {
 		return err
 	}
-	response, err := client.Get(targetURL) //nolint:noctx // The client timeout bounds the health check.
+	response, err := client.Do(req)
 	if err != nil {
 		return err
 	}
-
-	body, copyErr := io.ReadAll(response.Body)
-	closeErr := response.Body.Close()
-
-	if copyErr != nil {
-		return copyErr
-	}
-
-	if closeErr != nil {
-		return closeErr
-	}
+	defer response.Body.Close()
 
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
 		return fmt.Errorf("unexpected HTTP status: %s", response.Status)
 	}
+	if req.URL.Path != "/ready" {
+		return nil
+	}
 
-	if endpoint.Path == "/ready" {
-		var result struct {
-			Ready bool `json:"ready"`
-		}
-		if err := json.Unmarshal(body, &result); err != nil {
-			return fmt.Errorf("invalid readiness response: %w", err)
-		}
-		if !result.Ready {
-			return fmt.Errorf("Bridge Adapter is not ready")
-		}
+	body, err := httpapi.ReadBody(response.Body)
+	if err != nil {
+		return err
+	}
+	var result struct {
+		Ready bool `json:"ready"`
+	}
+	if err := json.Unmarshal(body, &result); err != nil {
+		return fmt.Errorf("invalid readiness response: %w", err)
+	}
+	if !result.Ready {
+		return fmt.Errorf("Bridge Adapter is not ready")
 	}
 	return nil
 }

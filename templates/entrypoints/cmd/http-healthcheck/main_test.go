@@ -75,6 +75,10 @@ func TestCheckHealth(t *testing.T) {
 				if r.Method != http.MethodGet || r.URL.Path != "/health" {
 					t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
 				}
+				// A truncated body must not affect a status-only check.
+				if status != http.StatusNoContent {
+					w.Header().Set("Content-Length", "1")
+				}
 				w.WriteHeader(status)
 			}))
 			defer server.Close()
@@ -141,6 +145,7 @@ func TestCheckReadiness(t *testing.T) {
 		{name: "missing ready field", body: `{}`, wantErr: true},
 		{name: "wrong ready type", body: `{"ready":"true"}`, wantErr: true},
 		{name: "invalid JSON", body: `not JSON`, wantErr: true},
+		{name: "oversized valid JSON", body: `{"ready":true}` + strings.Repeat(" ", 1<<20), wantErr: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
