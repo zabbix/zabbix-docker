@@ -14,21 +14,10 @@ import (
 
 func prepareNginx(env bootstrap.Environment) error {
 	includes := env.ValueOrDefaultNonEmpty("NGINX_INCLUDES_DIR", "/etc/nginx/includes")
-
-	for _, name := range []string{"user.conf", "real-ip.conf", "listen-ipv6.conf", "listen-ipv6-health.conf", "listen-ipv6-ssl.conf"} {
-		if err := os.WriteFile(filepath.Join(includes, name), nil, 0o644); err != nil {
-			return err
-		}
-	}
-
-	if os.Getuid() == 0 {
-		if err := os.WriteFile(filepath.Join(includes, "user.conf"), []byte(fmt.Sprintf("user %s;\n", env["DAEMON_USER"])), 0o644); err != nil {
-			return err
-		}
-	}
-
 	configDir := env.ValueOrDefaultNonEmpty("ZABBIX_CONF_DIR", "/etc/zabbix")
 	confDirectory := env.ValueOrDefaultNonEmpty("NGINX_CONFD_DIR", "/etc/nginx/http.d")
+	ipv6 := ipv6Available()
+	var listenHTTP, listenHealth, listenHTTPS string
 
 	bootstrap.LogInfo("** Adding Zabbix virtual host (HTTP)")
 	if err := bootstrap.ReplaceSymlink(filepath.Join(configDir, "nginx.conf"), filepath.Join(confDirectory, "nginx.conf")); err != nil {
@@ -36,13 +25,9 @@ func prepareNginx(env bootstrap.Environment) error {
 			return fmt.Errorf("enable Nginx HTTP virtual host: %w", err)
 		}
 		bootstrap.LogWarn("**** Impossible to enable HTTP virtual host")
-	} else if ipv6Available() {
-		if err := os.WriteFile(filepath.Join(includes, "listen-ipv6.conf"), []byte("listen [::]:8080;\nallow ::1;\n"), 0o644); err != nil {
-			return err
-		}
-		if err := os.WriteFile(filepath.Join(includes, "listen-ipv6-health.conf"), []byte("listen [::]:8081;\n"), 0o644); err != nil {
-			return err
-		}
+	} else if ipv6 {
+		listenHTTP = "listen [::]:8080;\nallow ::1;\n"
+		listenHealth = "listen [::]:8081;\n"
 	}
 
 	sslDirectory := env.ValueOrDefaultNonEmpty("NGINX_SSL_CONFIG_DIR", "/etc/ssl/nginx")
@@ -55,10 +40,8 @@ func prepareNginx(env bootstrap.Environment) error {
 				return fmt.Errorf("enable Nginx HTTPS virtual host: %w", err)
 			}
 			bootstrap.LogWarn("**** Impossible to enable HTTPS virtual host")
-		} else if ipv6Available() {
-			if err := os.WriteFile(filepath.Join(includes, "listen-ipv6-ssl.conf"), []byte("listen [::]:8443 ssl;\nallow ::1;\n"), 0o644); err != nil {
-				return err
-			}
+		} else if ipv6 {
+			listenHTTPS = "listen [::]:8443 ssl;\nallow ::1;\n"
 		}
 	} else {
 		if err := bootstrap.RemoveMatchingSymlink(httpsSource, httpsLink); err != nil {
@@ -90,16 +73,29 @@ func prepareNginx(env bootstrap.Environment) error {
 	if strings.EqualFold(env["ENABLE_WEB_ACCESS_LOG"], "false") {
 		accessLog = "access_log off;\n"
 	}
-	if err := os.WriteFile(filepath.Join(includes, "access-log.conf"), []byte(accessLog), 0o644); err != nil {
-		return err
+
+	var user, realIP string
+	if os.Getuid() == 0 {
+		user = fmt.Sprintf("user %s;\n", env["DAEMON_USER"])
+	}
+	if from := env["WEB_REAL_IP_FROM"]; from != "" {
+		realIP = fmt.Sprintf("set_real_ip_from %s;\n", from)
+		if header := env["WEB_REAL_IP_HEADER"]; header != "" {
+			realIP += fmt.Sprintf("real_ip_header %s;\n", header)
+		}
 	}
 
-	if from := env["WEB_REAL_IP_FROM"]; from != "" {
-		content := fmt.Sprintf("set_real_ip_from %s;\n", from)
-		if header := env["WEB_REAL_IP_HEADER"]; header != "" {
-			content += fmt.Sprintf("real_ip_header %s;\n", header)
+	for name, content := range map[string]string{
+		"user.conf":               user,
+		"real-ip.conf":            realIP,
+		"access-log.conf":         accessLog,
+		"listen-ipv6.conf":        listenHTTP,
+		"listen-ipv6-health.conf": listenHealth,
+		"listen-ipv6-ssl.conf":    listenHTTPS,
+	} {
+		if err := os.WriteFile(filepath.Join(includes, name), []byte(content), 0o644); err != nil {
+			return err
 		}
-		return os.WriteFile(filepath.Join(includes, "real-ip.conf"), []byte(content), 0o644)
 	}
 
 	return nil
