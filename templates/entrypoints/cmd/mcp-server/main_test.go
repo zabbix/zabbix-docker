@@ -11,9 +11,9 @@ import (
 )
 
 func TestPrepareService(t *testing.T) {
-	env, runtimeRulePath := serviceFixture(t)
+	env := serviceFixture(t)
 	env["MYSQL_PASSWORD"] = "password"
-	if err := prepareService(env, runtimeRulePath); err != nil {
+	if err := prepareService(env); err != nil {
 		t.Fatal(err)
 	}
 
@@ -26,12 +26,12 @@ func TestPrepareService(t *testing.T) {
 }
 
 func TestPrepareServiceKeepsExplicitAllowedIP(t *testing.T) {
-	env, runtimeRulePath := serviceFixture(t)
+	env := serviceFixture(t)
 	homeDir := env["ZABBIX_USER_HOME_DIR"]
 	env["ZBX_ALLOWEDIP"] = "192.0.2.1"
 	env["ZBX_CLEAR_ENV"] = "false"
 
-	if err := prepareService(env, runtimeRulePath); err != nil {
+	if err := prepareService(env); err != nil {
 		t.Fatal(err)
 	}
 	if env["ZBX_ALLOWEDIP"] != "192.0.2.1" {
@@ -42,10 +42,14 @@ func TestPrepareServiceKeepsExplicitAllowedIP(t *testing.T) {
 	}
 }
 
-func serviceFixture(t *testing.T) (bootstrap.Environment, string) {
+func serviceFixture(t *testing.T) bootstrap.Environment {
 	t.Helper()
+	originalDir := runtimeDir
+	runtimeDir = t.TempDir()
+	t.Cleanup(func() { runtimeDir = originalDir })
+
 	configDir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(configDir, "zabbix_mcp_server_tool_access.conf"),
+	if err := os.WriteFile(filepath.Join(configDir, toolAccessFile),
 		[]byte("DenyTool=item_get\n"), 0o444,
 	); err != nil {
 		t.Fatal(err)
@@ -53,5 +57,5 @@ func serviceFixture(t *testing.T) (bootstrap.Environment, string) {
 	return bootstrap.Environment{
 		"ZABBIX_USER_HOME_DIR": t.TempDir(),
 		"ZABBIX_CONF_DIR":      configDir,
-	}, filepath.Join(t.TempDir(), "zabbix_mcp_server_tool_access.conf")
+	}
 }

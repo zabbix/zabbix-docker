@@ -16,6 +16,9 @@ const (
 	acceptLicenseCommand     = string(secrets.AcceptLicense)
 )
 
+// runtimeDir must match the Include path in zabbix_bridge_adapter.conf.
+var runtimeDir = "/tmp"
+
 func licenseCommand(env bootstrap.Environment) ([]string, error) {
 	version := strings.TrimSpace(env["ZBX_EULAVERSION"])
 	if version == "" {
@@ -29,7 +32,7 @@ func licenseCommand(env bootstrap.Environment) ([]string, error) {
 	}, nil
 }
 
-func prepareService(env bootstrap.Environment, runtimePath string) error {
+func prepareService(env bootstrap.Environment) error {
 	bootstrap.LogInfo("** Preparing Zabbix Bridge Adapter")
 
 	variables, err := bootstrap.CollectIndexed(env, []string{"ZBX_ALLOWEDAPIMETHODS"}, false)
@@ -41,6 +44,7 @@ func prepareService(env bootstrap.Environment, runtimePath string) error {
 		if err != nil {
 			return err
 		}
+		runtimePath := filepath.Join(runtimeDir, allowedMethodsConfigFile)
 		if err := config.CopyTemplate(filepath.Join(configDir, allowedMethodsConfigFile), runtimePath, 0o600); err != nil {
 			return err
 		}
@@ -78,8 +82,6 @@ func withLicense(service bootstrap.Entrypoint) bootstrap.Entrypoint {
 }
 
 func main() {
-	prepare := secrets.WithService(secrets.Bridge, func(env bootstrap.Environment) error {
-		return prepareService(env, "/tmp/"+allowedMethodsConfigFile)
-	})
-	bootstrap.Main(withLicense(bootstrap.Service(bridgeAdapterBinary, prepare)))
+	entry := bootstrap.Service(bridgeAdapterBinary, secrets.WithService(secrets.Bridge, prepareService))
+	bootstrap.Main(withLicense(entry))
 }

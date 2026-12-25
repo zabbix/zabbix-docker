@@ -8,9 +8,15 @@ import (
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/secrets"
 )
 
-const mcpServerBinary = "/usr/sbin/zabbix_mcp_server"
+const (
+	mcpServerBinary = "/usr/sbin/zabbix_mcp_server"
+	toolAccessFile  = "zabbix_mcp_server_tool_access.conf"
+)
 
-func prepareService(env bootstrap.Environment, runtimeRulePath string) error {
+// runtimeDir must match the Include path in zabbix_mcp_server.conf.
+var runtimeDir = "/tmp"
+
+func prepareService(env bootstrap.Environment) error {
 	bootstrap.LogInfo("** Preparing Zabbix MCP server")
 
 	_, configDir, err := bootstrap.CommonDirs(env)
@@ -21,7 +27,7 @@ func prepareService(env bootstrap.Environment, runtimeRulePath string) error {
 	env.SetDefaultNonEmpty("ZBX_ALLOWEDIP", "127.0.0.1,::1")
 
 	if err := config.ConfigureToolAccessRules(env,
-		filepath.Join(configDir, "zabbix_mcp_server_tool_access.conf"), runtimeRulePath,
+		filepath.Join(configDir, toolAccessFile), filepath.Join(runtimeDir, toolAccessFile),
 	); err != nil {
 		return err
 	}
@@ -32,8 +38,6 @@ func prepareService(env bootstrap.Environment, runtimeRulePath string) error {
 }
 
 func main() {
-	prepare := secrets.WithService(secrets.MCPServer, func(env bootstrap.Environment) error {
-		return prepareService(env, "/tmp/zabbix_mcp_server_tool_access.conf")
-	})
-	bootstrap.Main(bootstrap.Service(mcpServerBinary, prepare))
+	entry := bootstrap.Service(mcpServerBinary, secrets.WithService(secrets.MCPServer, prepareService))
+	bootstrap.Main(entry)
 }
