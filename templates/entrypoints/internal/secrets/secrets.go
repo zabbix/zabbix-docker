@@ -96,7 +96,7 @@ func Resolve(env bootstrap.Environment, component Component, command Command) er
 	if err != nil {
 		return err
 	}
-	managed := &managedSecrets{}
+	managed := &managedSecrets{rehashCA: command == Service}
 	defer managed.close()
 	if command == Service {
 		if err := managed.clear(); err != nil {

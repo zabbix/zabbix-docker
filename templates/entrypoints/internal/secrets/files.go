@@ -365,7 +365,8 @@ func (managed *managedSecrets) writeSecret(relative string, data []byte) error {
 }
 
 type managedSecrets struct {
-	root *os.Root
+	root     *os.Root
+	rehashCA bool
 }
 
 func (managed *managedSecrets) open(create bool) (*os.Root, error) {

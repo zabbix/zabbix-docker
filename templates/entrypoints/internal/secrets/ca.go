@@ -133,8 +133,10 @@ func prepareManagedCADir(managed *managedSecrets, paths map[string]string, targe
 		return "", err
 	}
 	target = filepath.Join(internalSecretsRoot, target)
-	if err := rehashDirectory(target); err != nil {
-		return "", fmt.Errorf("rehash CA directory %q: %w", target, err)
+	if managed.rehashCA {
+		if err := rehashDirectory(target); err != nil {
+			return "", fmt.Errorf("rehash CA directory %q: %w", target, err)
+		}
 	}
 	return target, nil
 }
