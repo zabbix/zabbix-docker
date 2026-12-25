@@ -1,12 +1,13 @@
 package secrets
 
 import (
+	"cmp"
 	"path/filepath"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
 )
 
-func prepareHistoryProviderTLSFiles(managed *managedSecrets, env bootstrap.Environment, history []string, command Command) error {
+func prepareSharedTLSFiles(managed *managedSecrets, env bootstrap.Environment, history []string, command Command) error {
 	for _, group := range sharedTLSFiles {
 		var extras []secretFile
 		for _, base := range history {
@@ -20,43 +21,45 @@ func prepareHistoryProviderTLSFiles(managed *managedSecrets, env bootstrap.Envir
 			extras = append(extras, takeSource(env, inline, name))
 			env[variable] = name
 		}
-		if len(extras) == 0 {
-			continue
+		vaultFile := group.vault + "FILE"
+		if command != Service || env[vaultFile] == "" {
+			vaultFile = ""
 		}
-		sharedFile := group.vault + "FILE"
-		if command != Service || env[sharedFile] == "" {
-			sharedFile = ""
-		}
-		if err := prepareHistoryProviderFileGroup(managed, env, group.tlsDirectory, sharedFile, extras); err != nil {
+		if err := prepareSharedTLSDirectory(managed, env, group.tlsDirectory, vaultFile, extras); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func prepareHistoryProviderFileGroup(managed *managedSecrets, env bootstrap.Environment, group tlsDirectory,
-	sharedFile string, extras []secretFile) error {
-	sourceDir := env[group.location]
-	paths, err := tlsDirectorySources(sourceDir)
+func prepareSharedTLSDirectory(managed *managedSecrets, env bootstrap.Environment, group tlsDirectory,
+	vaultFile string, extras []secretFile) error {
+	var relative string
+	if vaultFile != "" {
+		var err error
+		relative, err = relativeTLSFile(env, vaultFile, group.location)
+		if err != nil {
+			extras = append(extras, secretFile{name: vaultFile, path: env[vaultFile]})
+		}
+	}
+	if len(extras) == 0 {
+		return nil
+	}
+
+	paths, err := tlsDirectorySources(env[group.location])
 	if err != nil {
 		return err
 	}
-	target := filepath.FromSlash(group.category)
-	targetDir := filepath.Join(internalSecretsRoot, target)
-	var relative string
-	if sharedFile != "" {
-		relative, err = relativeTLSFile(env, sharedFile, group.location)
-		if err != nil {
-			return err
-		}
-		paths[relative] = env[sharedFile]
+	if relative != "" {
+		paths[relative] = env[vaultFile]
 	}
+	target := filepath.FromSlash(group.category)
 	if err := managed.prepareDirectory(paths, target, extras); err != nil {
 		return err
 	}
-	if sharedFile != "" {
-		env[sharedFile] = filepath.Join(targetDir, relative)
+	env[group.location] = filepath.Join(internalSecretsRoot, target)
+	if vaultFile != "" {
+		env[vaultFile] = filepath.Join(env[group.location], cmp.Or(relative, vaultFile))
 	}
-	env[group.location] = targetDir
 	return nil
 }

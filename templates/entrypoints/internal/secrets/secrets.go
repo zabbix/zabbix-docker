@@ -156,12 +156,7 @@ func (p *plan) prepareTLS(managed *managedSecrets, env bootstrap.Environment, co
 	if command == InitDB || !isServerOrProxy(component) {
 		return nil
 	}
-	if command == Service {
-		if err := prepareVaultTLSFiles(managed, env); err != nil {
-			return err
-		}
-	}
-	if err := prepareHistoryProviderTLSFiles(managed, env, p.history, command); err != nil {
+	if err := prepareSharedTLSFiles(managed, env, p.history, command); err != nil {
 		return err
 	}
 	if err := resolveGlobalCA(managed, env, p.history); err != nil {
