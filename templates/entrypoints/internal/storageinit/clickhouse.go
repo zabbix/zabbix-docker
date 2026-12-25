@@ -20,7 +20,8 @@ type clickHouseSchemaOptions struct {
 	Partition  string `json:"partition"`
 }
 
-func clickHousePreparation(ctx context.Context, env bootstrap.Environment, dataset string, config storageprovider.ProviderConfig) (preparation, error) {
+func clickHousePreparation(ctx context.Context, env bootstrap.Environment, param *storageprovider.Parameter,
+	config storageprovider.ProviderConfig) (preparation, error) {
 	options := clickHouseSchemaOptions{TTL: 2678400, Partition: "toDate"}
 	if err := decodeOptions(config.SchemaOptions, &options); err != nil {
 		return preparation{}, err
@@ -34,6 +35,10 @@ func clickHousePreparation(ctx context.Context, env bootstrap.Environment, datas
 		return preparation{}, fmt.Errorf("db must be a string, got %T", config.Fields["db"])
 	}
 
+	dataset := "history"
+	if param == storageprovider.Telemetry {
+		dataset = "otel"
+	}
 	schema := clickhouse.Schema{
 		Database: database, Dataset: dataset, ValueTypes: config.ValueTypes,
 		Cluster: options.Cluster, Replicated: options.Replicated,
