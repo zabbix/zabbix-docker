@@ -2,7 +2,9 @@ version: 2
 
 updates:
   - package-ecosystem: "github-actions"
-    directory: "/"
+    directories:
+      - "/"
+      - "/.github/actions/*"
     schedule:
       interval: "daily"
       time: "06:00"
@@ -33,24 +35,7 @@ updates:
 
   - package-ecosystem: "docker"
     directories:
-      - "/Dockerfiles/agent/*"
-      - "/Dockerfiles/agent2/*"
-      - "/Dockerfiles/build-base/*"
-      - "/Dockerfiles/build-common/*"
-      - "/Dockerfiles/build-mysql/*"
-      - "/Dockerfiles/build-pgsql/*"
-      - "/Dockerfiles/build-sqlite3/*"
-      - "/Dockerfiles/java-gateway/*"
-      - "/Dockerfiles/proxy-mysql/*"
-      - "/Dockerfiles/proxy-sqlite3/*"
-      - "/Dockerfiles/server-mysql/*"
-      - "/Dockerfiles/server-pgsql/*"
-      - "/Dockerfiles/snmptraps/*"
-      - "/Dockerfiles/web-apache-mysql/*"
-      - "/Dockerfiles/web-apache-pgsql/*"
-      - "/Dockerfiles/web-nginx-mysql/*"
-      - "/Dockerfiles/web-nginx-pgsql/*"
-      - "/Dockerfiles/web-service/*"
+      - "/Dockerfiles/*/*"
     schedule:
       interval: "weekly"
       time: "06:30"
