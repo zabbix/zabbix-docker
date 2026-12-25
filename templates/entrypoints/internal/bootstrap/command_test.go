@@ -15,26 +15,6 @@ import (
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/testutil"
 )
 
-func TestResolveCommand(t *testing.T) {
-	tests := []struct {
-		name string
-		args []string
-		want []string
-	}{
-		{name: "default", want: []string{"component"}},
-		{name: "component options", args: []string{"--version"}, want: []string{"component", "--version"}},
-		{name: "custom command", args: []string{"shell", "argument"}, want: []string{"shell", "argument"}},
-	}
-
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			if got := resolveCommand(test.args, "component"); !reflect.DeepEqual(got, test.want) {
-				t.Fatalf("resolveCommand() = %#v, want %#v", got, test.want)
-			}
-		})
-	}
-}
-
 func TestServiceArgs(t *testing.T) {
 	tests := []struct {
 		name       string

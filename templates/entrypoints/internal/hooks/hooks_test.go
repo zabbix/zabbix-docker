@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/testutil"
 )
 
 func TestRunExecutesHooksInOrder(t *testing.T) {
@@ -37,11 +38,8 @@ func TestRunExecutesHooksInOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	data, err := os.ReadFile(output)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, want := string(data), "first:"+configDir+"\nsecond:"+configDir+"\n"; got != want {
+	data := testutil.ReadFile(t, output)
+	if got, want := data, "first:"+configDir+"\nsecond:"+configDir+"\n"; got != want {
 		t.Fatalf("hook output = %q, want %q", got, want)
 	}
 }

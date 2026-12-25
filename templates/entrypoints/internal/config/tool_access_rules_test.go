@@ -44,18 +44,12 @@ func TestConfigureToolAccessRulesRestoresDefaults(t *testing.T) {
 			if err := ConfigureToolAccessRules(step.env, templatePath, runtimePath); err != nil {
 				t.Fatal(err)
 			}
-			data, err := os.ReadFile(runtimePath)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(data) != step.want {
+			data := testutil.ReadFile(t, runtimePath)
+			if data != step.want {
 				t.Fatalf("runtime rules:\n%s\nwant:\n%s", data, step.want)
 			}
-			data, err = os.ReadFile(templatePath)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(data) != defaults {
+			data = testutil.ReadFile(t, templatePath)
+			if data != defaults {
 				t.Fatalf("template was changed:\n%s", data)
 			}
 		})

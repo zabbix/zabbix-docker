@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/testutil"
 )
 
 func proxyEnvironment(t *testing.T) (bootstrap.Environment, string) {
@@ -112,19 +113,13 @@ func TestPrepareModulesAndTelemetry(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	modules, err := os.ReadFile(filepath.Join(configDir, "zabbix_proxy_modules.conf"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(modules), "LoadModule=dummy.so") {
+	modules := testutil.ReadFile(t, filepath.Join(configDir, "zabbix_proxy_modules.conf"))
+	if !strings.Contains(modules, "LoadModule=dummy.so") {
 		t.Errorf("modules configuration = %q", modules)
 	}
 
-	telemetry, err := os.ReadFile(filepath.Join(configDir, "zabbix_proxy_telemetry.conf"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(telemetry), "TelemetryProvider=${ZBX_TELEMETRYPROVIDER_0}") {
+	telemetry := testutil.ReadFile(t, filepath.Join(configDir, "zabbix_proxy_telemetry.conf"))
+	if !strings.Contains(telemetry, "TelemetryProvider=${ZBX_TELEMETRYPROVIDER_0}") {
 		t.Errorf("telemetry configuration = %q", telemetry)
 	}
 	for _, expected := range []string{"clickhouse;", `url="http://clickhouse:8123"`, `password="secret"`} {

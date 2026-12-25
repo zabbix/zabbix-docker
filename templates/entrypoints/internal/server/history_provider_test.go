@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/testutil"
 )
 
 func TestConfigureJSONHistoryProviders(t *testing.T) {
@@ -58,12 +59,9 @@ func TestPrepareWritesJSONHistoryProviderReferences(t *testing.T) {
 	if err := Prepare(env); err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(filepath.Join(configDir, "zabbix_server_history_storage.conf"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := testutil.ReadFile(t, filepath.Join(configDir, "zabbix_server_history_storage.conf"))
 	const want = "HistoryProvider=${ZBX_HISTORYPROVIDER_0}\nHistoryProvider=${ZBX_HISTORYPROVIDER_1}"
-	if strings.TrimSpace(string(data)) != want {
+	if strings.TrimSpace(data) != want {
 		t.Fatalf("unexpected HistoryProvider references: %q", data)
 	}
 	if !strings.HasPrefix(env["ZBX_HISTORYPROVIDER_0"], `elasticsearch;value_types="uint"`) {

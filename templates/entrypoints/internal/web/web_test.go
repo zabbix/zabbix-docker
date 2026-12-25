@@ -248,12 +248,12 @@ func TestPrepareNginx(t *testing.T) {
 	if err := prepareNginx(env); err != nil {
 		t.Fatal(err)
 	}
-	data, _ := os.ReadFile(serverCommon)
-	if string(data) != "timeout 601; index index.php;\n" {
+	data := testutil.ReadFile(t, serverCommon)
+	if data != "timeout 601; index index.php;\n" {
 		t.Fatalf("unexpected server config: %s", data)
 	}
-	data, _ = os.ReadFile(filepath.Join(includes, "real-ip.conf"))
-	if string(data) != "set_real_ip_from 10.0.0.0/8;\nreal_ip_header X-Forwarded-For;\n" {
+	data = testutil.ReadFile(t, filepath.Join(includes, "real-ip.conf"))
+	if data != "set_real_ip_from 10.0.0.0/8;\nreal_ip_header X-Forwarded-For;\n" {
 		t.Fatalf("unexpected real IP config: %s", data)
 	}
 }

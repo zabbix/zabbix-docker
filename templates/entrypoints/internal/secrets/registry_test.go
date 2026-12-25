@@ -275,8 +275,8 @@ func TestResolveSecretsNamesInlineTelemetryCAForRehash(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(internal, "providers", "telemetry-0", "ca", "ZBX_TELEMETRYPROVIDER_0_SSL_CAFILE.pem")
-	if data, err := os.ReadFile(path); err != nil || string(data) != "certificate" {
-		t.Fatalf("generated CA=%q, err=%v", data, err)
+	if data := testutil.ReadFile(t, path); data != "certificate" {
+		t.Fatalf("generated CA=%q", data)
 	}
 	if _, exists := env["ZBX_TELEMETRYPROVIDER_0_SSL_CAFILE"]; exists {
 		t.Fatal("native telemetry should only use the CA directory")
