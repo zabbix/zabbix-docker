@@ -7,11 +7,9 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/testutil"
 )
-
-type roundTripFunc func(*http.Request) (*http.Response, error)
-
-func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
 
 type responseBody struct {
 	io.Reader
@@ -24,7 +22,7 @@ func TestDoBoundsAndClosesResponse(t *testing.T) {
 	for _, size := range []int{1 << 20, (1 << 20) + 1} {
 		t.Run(fmt.Sprint(size), func(t *testing.T) {
 			body := &responseBody{Reader: strings.NewReader(strings.Repeat("x", size))}
-			client := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+			client := &http.Client{Transport: testutil.RoundTripFunc(func(*http.Request) (*http.Response, error) {
 				return &http.Response{StatusCode: 500, Header: http.Header{"X-Test": {"kept"}}, Body: body}, nil
 			})}
 			req, err := http.NewRequest(http.MethodGet, "http://example.test", nil)
@@ -48,7 +46,7 @@ func TestDoBoundsAndClosesResponse(t *testing.T) {
 
 func TestDoPreservesErrorCause(t *testing.T) {
 	cause := errors.New("connection refused")
-	client := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+	client := &http.Client{Transport: testutil.RoundTripFunc(func(*http.Request) (*http.Response, error) {
 		return nil, cause
 	})}
 	req, err := http.NewRequest(http.MethodGet, "http://example.test/schema", nil)

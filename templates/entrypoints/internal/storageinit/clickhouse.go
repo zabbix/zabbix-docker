@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"path/filepath"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
@@ -124,9 +123,7 @@ func clickHouseConnection(ctx context.Context, env bootstrap.Environment, datase
 		if conn.Username != "" || conn.Password != "" {
 			return clickhouse.Connection{}, errors.New("vault_path cannot be combined with username/password for schema preparation")
 		}
-		vaultEnv := maps.Clone(env)
-		vaultEnv["ZBX_VAULTDBPATH"] = vaultPath
-		creds, err := vault.Fetch(ctx, vaultEnv)
+		creds, err := vault.Fetch(ctx, env, vaultPath)
 		if err != nil {
 			return clickhouse.Connection{}, err
 		}

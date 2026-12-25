@@ -256,10 +256,6 @@ func checkReadPrivateKey(t *testing.T, key *ecdsa.PrivateKey, path, password str
 	}
 }
 
-type roundTripFunc func(*http.Request) (*http.Response, error)
-
-func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
-
 func TestRequestTimeouts(t *testing.T) {
 	for _, clusterDDL := range []bool{false, true} {
 		t.Run(fmt.Sprint(clusterDDL), func(t *testing.T) {
@@ -280,7 +276,7 @@ func TestRequestTimeouts(t *testing.T) {
 }
 
 // timeoutCheckingTransport checks request deadlines and settings, then fails with err.
-func timeoutCheckingTransport(t *testing.T, clusterDDL bool, calls *int, err error) roundTripFunc {
+func timeoutCheckingTransport(t *testing.T, clusterDDL bool, calls *int, err error) testutil.RoundTripFunc {
 	return func(r *http.Request) (*http.Response, error) {
 		*calls++
 		deadline, ok := r.Context().Deadline()
