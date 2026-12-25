@@ -643,7 +643,6 @@ jobs:
           fetch-depth: 1
 
       - name: Install cosign
-        if: ${{ env.AUTO_PUSH_IMAGES == 'true' }}
         uses: ./.github/actions/cosign-install
 
       - name: Login to DockerHub
