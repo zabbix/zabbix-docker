@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -107,18 +108,23 @@ func RegularFile(path string) bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
-// RemoveLinesContaining deletes every line of the file that contains value.
+// RemoveLinesContaining deletes lines containing any of the given values.
 // A missing file is not an error.
-func RemoveLinesContaining(path, value string) error {
+func RemoveLinesContaining(path string, values ...string) error {
+	if len(values) == 0 {
+		return nil
+	}
 	return editFile(path, func(content string) string {
 		lines := strings.Split(content, "\n")
-		result := lines[:0]
-		for _, line := range lines {
-			if !strings.Contains(line, value) {
-				result = append(result, line)
+		lines = slices.DeleteFunc(lines, func(line string) bool {
+			for _, value := range values {
+				if strings.Contains(line, value) {
+					return true
+				}
 			}
-		}
-		return strings.Join(result, "\n")
+			return false
+		})
+		return strings.Join(lines, "\n")
 	})
 }
 
@@ -141,7 +147,12 @@ func editFile(path string, edit func(string) string) error {
 	if err != nil {
 		return err
 	}
-	return WriteFilePreservingMode(path, []byte(edit(string(data))))
+	original := string(data)
+	updated := edit(original)
+	if updated == original {
+		return nil
+	}
+	return WriteFilePreservingMode(path, []byte(updated))
 }
 
 // ReadSQLFile reads an SQL script, transparently decompressing it when the

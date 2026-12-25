@@ -59,16 +59,14 @@ func prepareApache(env bootstrap.Environment) error {
 		env["APACHE_SERVER_SIGNATURE"] = "Off"
 	}
 
-	commonConfig := filepath.Join(sitesDirectory, "server-common.inc")
-	if env["WEB_REAL_IP_FROM"] == "" {
-		if err := bootstrap.RemoveLinesContaining(commonConfig, "WEB_REAL_IP_FROM"); err != nil {
-			return err
+	var unused []string
+	for _, name := range []string{"WEB_REAL_IP_FROM", "WEB_REAL_IP_HEADER"} {
+		if env[name] == "" {
+			unused = append(unused, name)
 		}
 	}
-	if env["WEB_REAL_IP_HEADER"] == "" {
-		if err := bootstrap.RemoveLinesContaining(commonConfig, "WEB_REAL_IP_HEADER"); err != nil {
-			return err
-		}
+	if err := bootstrap.RemoveLinesContaining(filepath.Join(sitesDirectory, "server-common.inc"), unused...); err != nil {
+		return err
 	}
 
 	return os.MkdirAll(env.ValueOrDefaultNonEmpty("APACHE_RUN_DIR", "/tmp/apache2"), 0o755)
