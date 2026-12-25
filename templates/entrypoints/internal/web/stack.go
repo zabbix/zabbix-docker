@@ -43,16 +43,14 @@ func startStack(env bootstrap.Environment, server ServerType) error {
 func webServerEnv(env bootstrap.Environment) bootstrap.Environment {
 	result := maps.Clone(env)
 	maps.DeleteFunc(result, func(name, _ string) bool {
-		if name == "VAULT_TOKEN" {
-			return true
-		}
-		if name == "ZBX_HISTORYPROVIDERS" || strings.HasPrefix(name, "ZBX_HISTORYPROVIDERS_") ||
-			strings.HasPrefix(name, "ZBX_HISTORYPROVIDER_") || name == "ZBX_TELEMETRYPROVIDERS" ||
-			strings.HasPrefix(name, "ZBX_TELEMETRYPROVIDER_") {
+		if name == "VAULT_TOKEN" || name == "ZBX_HISTORYPROVIDERS" || name == "ZBX_TELEMETRYPROVIDERS" {
 			return true
 		}
 
-		for _, prefix := range []string{"DB_", "MYSQL_", "POSTGRES_", "ZBX_DB_", "ZBX_DBTLS", "ZBX_VAULT"} {
+		for _, prefix := range []string{
+			"DB_", "MYSQL_", "POSTGRES_", "ZBX_DB_", "ZBX_DBTLS", "ZBX_VAULT",
+			"ZBX_HISTORYPROVIDERS_", "ZBX_HISTORYPROVIDER_", "ZBX_TELEMETRYPROVIDER_",
+		} {
 			if strings.HasPrefix(name, prefix) {
 				return true
 			}

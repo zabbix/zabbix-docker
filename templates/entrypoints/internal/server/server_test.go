@@ -26,13 +26,6 @@ func TestPrepareExportDir(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			homeDir := t.TempDir()
 			configDir := t.TempDir()
-			caDir := filepath.Join(homeDir, "ssl", "ssl_ca")
-			internalCADir := filepath.Join(homeDir, "ssl", "ssl_ca_internal")
-			for _, dir := range []string{caDir, internalCADir} {
-				if err := os.MkdirAll(dir, 0o755); err != nil {
-					t.Fatal(err)
-				}
-			}
 			if err := os.WriteFile(filepath.Join(configDir, "zabbix_server_modules.conf"), []byte("# LoadModule=\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
@@ -40,7 +33,6 @@ func TestPrepareExportDir(t *testing.T) {
 			env := bootstrap.Environment{
 				"ZABBIX_USER_HOME_DIR": homeDir,
 				"ZABBIX_CONF_DIR":      configDir,
-				"ZBX_SSLCALOCATION":    internalCADir,
 				"ZBX_EXPORTDIR":        test.exportDir,
 			}
 			if test.setSize {

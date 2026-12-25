@@ -41,7 +41,7 @@ func TestCollectIndexedValidation(t *testing.T) {
 }
 
 func TestCollectIndexedRejectsInvalidSuffix(t *testing.T) {
-	for _, suffix := range []string{"BAD", "01", "O1", " 0", "1a"} {
+	for _, suffix := range []string{"BAD", "01", "O1", " 0", "1a", "-1"} {
 		name := "ZBX_ALIAS_" + suffix
 		_, err := CollectIndexed(Environment{name: "value"}, []string{"ZBX_ALIAS"}, true)
 		testutil.CheckError(t, err, "invalid indexed variable "+name)

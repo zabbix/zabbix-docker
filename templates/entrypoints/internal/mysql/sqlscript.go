@@ -17,16 +17,9 @@ type sqlStatementParser struct {
 
 func splitSQLStatements(script string) ([]string, error) {
 	p := &sqlStatementParser{delimiter: ";"}
-	for len(script) > 0 {
-		line := script
-		if index := strings.IndexByte(script, '\n'); index >= 0 {
-			line = script[:index+1]
-			script = script[index+1:]
-		} else {
-			script = ""
-		}
+	for line := range strings.Lines(script) {
 		if p.canChangeDelimiter() {
-			fields := strings.Fields(strings.TrimSpace(line))
+			fields := strings.Fields(line)
 			if len(fields) == 2 && strings.EqualFold(fields[0], "DELIMITER") {
 				p.delimiter = fields[1]
 				continue

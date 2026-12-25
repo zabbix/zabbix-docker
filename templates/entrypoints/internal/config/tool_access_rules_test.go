@@ -57,36 +57,31 @@ func TestConfigureToolAccessRulesRestoresDefaults(t *testing.T) {
 }
 
 func TestConfigureToolAccessRulesRejectsInvalidVariables(t *testing.T) {
-	tests := []struct {
+	dir := t.TempDir()
+	templatePath := filepath.Join(dir, "template.conf")
+	runtimePath := filepath.Join(dir, "runtime.conf")
+	const template = "DenyTool=*\n"
+	const runtime = "AllowTool=host_get\nDenyTool=*\n"
+	testutil.WriteFile(t, templatePath, template)
+	testutil.WriteFile(t, runtimePath, runtime)
+
+	for _, test := range []struct {
 		name string
 		env  bootstrap.Environment
+		want string
 	}{
-		{"allow index with leading zero", bootstrap.Environment{"ZBX_ALLOWTOOL_00": "*"}},
-		{"deny index with leading zero", bootstrap.Environment{"ZBX_DENYTOOL_00": "*"}},
-		{"allow regexp invalid index", bootstrap.Environment{"ZBX_ALLOWTOOL_REGEXP_bad": ".*"}},
-		{"deny regexp invalid index", bootstrap.Environment{"ZBX_DENYTOOL_REGEXP_bad": ".*"}},
-		{"misspelled regexp prefix", bootstrap.Environment{"ZBX_DENYTOOL_REGEX_0": ".*"}},
-		{"negative index", bootstrap.Environment{"ZBX_DENYTOOL_-1": "*"}},
-		{"unindexed variable", bootstrap.Environment{"ZBX_DENYTOOL": "*"}},
-		{"empty rule", bootstrap.Environment{"ZBX_DENYTOOL_0": ""}},
-		{"missing index", bootstrap.Environment{"ZBX_DENYTOOL_1": "*"}},
-		{"duplicate index", bootstrap.Environment{"ZBX_ALLOWTOOL_0": "host_get", "ZBX_DENYTOOL_0": "*"}},
-	}
-	for _, test := range tests {
+		{"misspelled regexp prefix", bootstrap.Environment{"ZBX_DENYTOOL_REGEX_0": ".*"}, "invalid indexed variable ZBX_DENYTOOL_REGEX_0"},
+		{"unindexed regexp", bootstrap.Environment{"ZBX_ALLOWTOOL_REGEXP": ".*"}, "ZBX_ALLOWTOOL_REGEXP is not supported"},
+		{"duplicate index", bootstrap.Environment{"ZBX_ALLOWTOOL_0": "host_get", "ZBX_DENYTOOL_0": "*"}, "index 0 is used by both"},
+	} {
 		t.Run(test.name, func(t *testing.T) {
-			dir := t.TempDir()
-			templatePath := filepath.Join(dir, "template.conf")
-			runtimePath := filepath.Join(dir, "runtime.conf")
-			original := "DenyTool=*\n"
-			for _, path := range []string{templatePath, runtimePath} {
-				testutil.WriteFile(t, path, original)
-			}
 			err := ConfigureToolAccessRules(test.env, templatePath, runtimePath)
-			testutil.CheckError(t, err, "ZBX_")
-			for _, path := range []string{templatePath, runtimePath} {
-				if data := testutil.ReadFile(t, path); data != original {
-					t.Fatalf("%s was changed after invalid input: %q", path, data)
-				}
+			testutil.CheckError(t, err, test.want)
+			if got := testutil.ReadFile(t, templatePath); got != template {
+				t.Errorf("template changed after invalid input: %q", got)
+			}
+			if got := testutil.ReadFile(t, runtimePath); got != runtime {
+				t.Errorf("runtime rules changed after invalid input: %q", got)
 			}
 		})
 	}

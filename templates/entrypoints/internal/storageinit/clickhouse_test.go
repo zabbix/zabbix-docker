@@ -5,10 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"maps"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -95,28 +93,31 @@ func checkNoSchemaOptions(t *testing.T, env bootstrap.Environment) {
 }
 
 func TestSchemaOptions(t *testing.T) {
-	base := bootstrap.Environment{"ZBX_HISTORYPROVIDER_0": `{"provider":"clickhouse","url":"http://unused:8123","db":"data","types":["uint"]}`}
-	for _, raw := range []string{`{}`, `null`, `{"create":"true"}`, `{"create":true,"clustr":"x"}`, `{"create":true,"ttl":-1}`, `{"create":true,"partition":"unsupported"}`, `{"create":false} {}`} {
-		t.Run(raw, func(t *testing.T) {
-			env := maps.Clone(base)
-			env["ZBX_HISTORYPROVIDER_0_SCHEMA"] = raw
-			prepareCADirs(t, env)
-			if _, err := PrepareHistory(env); err == nil {
-				t.Fatal("invalid options accepted")
-			}
+	const provider = `{"provider":"clickhouse","url":"http://unused:8123","db":"data","types":["uint"]}`
+	for _, test := range []struct{ raw, want string }{
+		{`{}`, "_SCHEMA requires an explicit boolean create"},
+		{`null`, "_SCHEMA requires an explicit boolean create"},
+		{`{"create":"true"}`, "invalid _SCHEMA: json: cannot unmarshal string"},
+		{`{"create":true,"clustr":"x"}`, `unknown field "clustr"`},
+		{`{"create":true,"ttl":-1}`, "ttl must be non-negative"},
+		{`{"create":true,"partition":"unsupported"}`, "partition must be toDate or toYYYYMM"},
+		{`{"create":false} {}`, "_SCHEMA must contain one JSON object"},
+	} {
+		t.Run(test.raw, func(t *testing.T) {
+			env := bootstrap.Environment{"ZBX_HISTORYPROVIDER_0": provider, "ZBX_HISTORYPROVIDER_0_SCHEMA": test.raw}
+			_, err := PrepareHistory(env)
+			testutil.CheckError(t, err, test.want)
 		})
 	}
-	for name, value := range map[string]string{
-		"native":           `clickhouse;url=http://unused:8123,db=data,value_types="uint"`,
-		"other provider":   `{"provider":"unknown","url":"http://unused:9200","types":["uint"]}`,
-		"missing database": `{"provider":"clickhouse","url":"http://unused:8123","types":["uint"]}`,
+	for _, test := range []struct{ name, provider, want string }{
+		{"native", `clickhouse;url=http://unused:8123,db=data,value_types="uint"`, "_SCHEMA requires a JSON provider"},
+		{"other provider", `{"provider":"unknown","url":"http://unused:9200","types":["uint"]}`, "provider must be clickhouse, elasticsearch or sql"},
+		{"missing database", `{"provider":"clickhouse","url":"http://unused:8123","types":["uint"]}`, "database must be non-empty"},
 	} {
-		t.Run(name, func(t *testing.T) {
-			env := bootstrap.Environment{"ZBX_HISTORYPROVIDER_0": value, "ZBX_HISTORYPROVIDER_0_SCHEMA": `{"create":true}`}
-			prepareCADirs(t, env)
-			if _, err := PrepareHistory(env); err == nil {
-				t.Fatal("invalid provider accepted")
-			}
+		t.Run(test.name, func(t *testing.T) {
+			env := bootstrap.Environment{"ZBX_HISTORYPROVIDER_0": test.provider, "ZBX_HISTORYPROVIDER_0_SCHEMA": `{"create":true}`}
+			_, err := PrepareHistory(env)
+			testutil.CheckError(t, err, test.want)
 		})
 	}
 }
@@ -186,7 +187,6 @@ func TestInvalidConnectionFields(t *testing.T) {
 				"ZBX_TELEMETRYPROVIDER_0":        string(raw),
 				"ZBX_TELEMETRYPROVIDER_0_SCHEMA": `{"create":true}`,
 			}
-			prepareCADirs(t, env)
 			_, err = PrepareTelemetry(env)
 			if err == nil || !strings.Contains(err.Error(), field+" must") ||
 				!strings.Contains(err.Error(), "ZBX_TELEMETRYPROVIDER_0") {
@@ -279,18 +279,6 @@ func TestValidateAllProvidersBeforeRequests(t *testing.T) {
 		})
 	}
 }
-func prepareCADirs(t *testing.T, env bootstrap.Environment) {
-	t.Helper()
-	home := t.TempDir()
-	env["ZABBIX_USER_HOME_DIR"] = home
-	env["ZBX_SSLCALOCATION"] = filepath.Join(home, "ssl", "ssl_ca_internal")
-	for _, dir := range []string{filepath.Join(home, "ssl", "ssl_ca"), env["ZBX_SSLCALOCATION"]} {
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-}
-
 func TestClickHouseConnectionUsesProviderCADirectory(t *testing.T) {
 	providerCA := filepath.Join(t.TempDir(), "provider-ca")
 	globalCA := filepath.Join(t.TempDir(), "global-ca")

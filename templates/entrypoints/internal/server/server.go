@@ -68,8 +68,11 @@ func Prepare(env bootstrap.Environment) error {
 // configureHANode fills ZBX_HANODENAME and ZBX_NODEADDRESS from the host
 // name when the corresponding ZBX_AUTO* variable requests it.
 func configureHANode(env bootstrap.Environment) error {
+	nameMode := env["ZBX_AUTOHANODENAME"]
+	var hostname string
+	var err error
 	if env["ZBX_HANODENAME"] == "" {
-		hostname, err := autoHostname(env["ZBX_AUTOHANODENAME"])
+		hostname, err = autoHostname(nameMode)
 		if err != nil {
 			return err
 		}
@@ -80,9 +83,11 @@ func configureHANode(env bootstrap.Environment) error {
 	delete(env, "ZBX_AUTOHANODENAME")
 
 	if env["ZBX_NODEADDRESS"] == "" {
-		hostname, err := autoHostname(env["ZBX_AUTONODEADDRESS"])
-		if err != nil {
-			return err
+		if mode := env["ZBX_AUTONODEADDRESS"]; hostname == "" || mode != nameMode {
+			hostname, err = autoHostname(mode)
+			if err != nil {
+				return err
+			}
 		}
 		if hostname != "" {
 			env["ZBX_NODEADDRESS"] = hostname + ":" + env.ValueOrDefaultNonEmpty("ZBX_NODEADDRESSPORT", "10051")
