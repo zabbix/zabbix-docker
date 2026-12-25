@@ -57,12 +57,6 @@ func ConfigurePerformanceCounters(env bootstrap.Environment, configDir, fileName
 	return UpdateIndexedParameter(env, path, "PerfCounterEn", "ZBX_PERFCOUNTEREN")
 }
 
-// ClearPrivateEnv drops internal ZABBIX_* variables before the
-// agent starts.
-func ClearPrivateEnv(env bootstrap.Environment) {
-	bootstrap.ClearPrivateEnv(env, "ZABBIX_")
-}
-
 func prependServer(server, servers string) string {
 	if servers == "" {
 		return server
