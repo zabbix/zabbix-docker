@@ -17,25 +17,25 @@ import (
 
 // PrepareHistory initializes the selected history providers without configuring Zabbix.
 func PrepareHistory(env bootstrap.Environment) (int, error) {
-	return prepareProviders(env, storageprovider.History, "history")
+	return prepareProviders(env, storageprovider.History)
 }
 
 // PrepareTelemetry initializes the selected telemetry provider without configuring Zabbix.
 func PrepareTelemetry(env bootstrap.Environment) (int, error) {
-	return prepareProviders(env, storageprovider.Telemetry, "otel")
+	return prepareProviders(env, storageprovider.Telemetry)
 }
 
 // ConfigureHistory prepares selected schemas and returns the history variables for the native configuration.
 func ConfigureHistory(env bootstrap.Environment) ([]bootstrap.IndexedVariable, error) {
-	return configureProviders(env, storageprovider.History, "history")
+	return configureProviders(env, storageprovider.History)
 }
 
 // ConfigureTelemetry prepares selected schemas and returns the telemetry variables for the native configuration.
 func ConfigureTelemetry(env bootstrap.Environment) ([]bootstrap.IndexedVariable, error) {
-	return configureProviders(env, storageprovider.Telemetry, "otel")
+	return configureProviders(env, storageprovider.Telemetry)
 }
 
-func prepareProviders(env bootstrap.Environment, param *storageprovider.Parameter, dataset string) (int, error) {
+func prepareProviders(env bootstrap.Environment, param *storageprovider.Parameter) (int, error) {
 	configuration, err := storageprovider.NewConfiguration(env, param)
 	if err != nil {
 		return 0, err
@@ -44,10 +44,10 @@ func prepareProviders(env bootstrap.Environment, param *storageprovider.Paramete
 	if err != nil {
 		return 0, err
 	}
-	return prepareSchemas(env, configs, dataset)
+	return prepareSchemas(env, param, configs)
 }
 
-func configureProviders(env bootstrap.Environment, param *storageprovider.Parameter, dataset string) ([]bootstrap.IndexedVariable, error) {
+func configureProviders(env bootstrap.Environment, param *storageprovider.Parameter) ([]bootstrap.IndexedVariable, error) {
 	configuration, err := storageprovider.NewConfiguration(env, param)
 	if err != nil {
 		return nil, err
@@ -59,7 +59,7 @@ func configureProviders(env bootstrap.Environment, param *storageprovider.Parame
 	if err := configuration.ConfigureNative(); err != nil {
 		return nil, err
 	}
-	if _, err := prepareSchemas(env, configs, dataset); err != nil {
+	if _, err := prepareSchemas(env, param, configs); err != nil {
 		return nil, err
 	}
 	return configuration.Variables, nil
@@ -88,7 +88,7 @@ func (p preparation) prepare(ctx context.Context) error {
 	})
 }
 
-func prepareSchemas(env bootstrap.Environment, configs []storageprovider.ProviderConfig, dataset string) (int, error) {
+func prepareSchemas(env bootstrap.Environment, param *storageprovider.Parameter, configs []storageprovider.ProviderConfig) (int, error) {
 	if len(configs) == 0 {
 		return 0, nil
 	}
@@ -97,7 +97,7 @@ func prepareSchemas(env bootstrap.Environment, configs []storageprovider.Provide
 
 	var preparations []preparation
 	for _, config := range configs {
-		if dataset == "history" {
+		if param == storageprovider.History {
 			if err := validateHistoryTypes(config.ValueTypes); err != nil {
 				return 0, fmt.Errorf("%s: %w", config.Name, err)
 			}
@@ -107,7 +107,7 @@ func prepareSchemas(env bootstrap.Environment, configs []storageprovider.Provide
 		var err error
 		switch config.Provider {
 		case "clickhouse":
-			task, err = clickHousePreparation(ctx, env, dataset, config)
+			task, err = clickHousePreparation(ctx, env, param, config)
 		case "elasticsearch":
 			task, err = elasticsearchPreparation(config)
 		default:
