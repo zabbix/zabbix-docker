@@ -16,7 +16,7 @@ func TestConfigureJSONHistoryProviders(t *testing.T) {
 		"ZBX_HISTORYPROVIDER_0_PASSWORD": `secret,"password`,
 		"ZBX_HISTORYPROVIDER_1":          `{"provider":"elasticsearch","types":["str","log"],"url":"http://elasticsearch:9200","date_index":0}`,
 	}
-	if err := configureJSONHistoryProviders(env); err != nil {
+	if _, err := configureJSONHistoryProviders(env); err != nil {
 		t.Fatal(err)
 	}
 	want := map[string]string{
@@ -53,6 +53,7 @@ func TestPrepareWritesJSONHistoryProviderReferences(t *testing.T) {
 		"ZABBIX_CONF_DIR":       configDir,
 		"ZBX_SSLCALOCATION":     filepath.Join(homeDir, "ssl", "ssl_ca_internal"),
 		"ZBX_HISTORYPROVIDER_0": `{"provider":"elasticsearch","types":["uint"],"url":"http://elasticsearch:9200"}`,
+		"ZBX_HISTORYPROVIDER_1": "sql;value_types=dbl",
 	}
 	if err := Prepare(env); err != nil {
 		t.Fatal(err)
@@ -61,8 +62,9 @@ func TestPrepareWritesJSONHistoryProviderReferences(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(data), "HistoryProvider=${ZBX_HISTORYPROVIDER_0}") {
-		t.Fatalf("HistoryProvider reference missing from configuration: %q", data)
+	const want = "HistoryProvider=${ZBX_HISTORYPROVIDER_0}\nHistoryProvider=${ZBX_HISTORYPROVIDER_1}"
+	if strings.TrimSpace(string(data)) != want {
+		t.Fatalf("unexpected HistoryProvider references: %q", data)
 	}
 	if !strings.HasPrefix(env["ZBX_HISTORYPROVIDER_0"], `elasticsearch;value_types="uint"`) {
 		t.Fatalf("converted provider missing from environment: %q", env["ZBX_HISTORYPROVIDER_0"])
@@ -73,7 +75,7 @@ func TestJSONHistoryProviderInlineCredentialsFallback(t *testing.T) {
 	env := bootstrap.Environment{
 		"ZBX_HISTORYPROVIDER_0": `{"provider":"clickhouse","types":["uint"],"url":"http://clickhouse:8123","username":"inline-user","password":"inline-password"}`,
 	}
-	if err := configureJSONHistoryProviders(env); err != nil {
+	if _, err := configureJSONHistoryProviders(env); err != nil {
 		t.Fatal(err)
 	}
 	for _, expected := range []string{`username="inline-user"`, `password="inline-password"`} {
@@ -89,7 +91,7 @@ func TestJSONHistoryProviderResolvedCredentials(t *testing.T) {
 		"ZBX_HISTORYPROVIDER_0_USERNAME": "secret-user",
 		"ZBX_HISTORYPROVIDER_0_PASSWORD": "secret-password",
 	}
-	if err := configureJSONHistoryProviders(env); err != nil {
+	if _, err := configureJSONHistoryProviders(env); err != nil {
 		t.Fatal(err)
 	}
 	for _, expected := range []string{`username="secret-user"`, `password="secret-password"`} {
@@ -104,7 +106,7 @@ func TestJSONHistoryProviderTLS(t *testing.T) {
 		"ZBX_HISTORYPROVIDER_0":                  `{"provider":"clickhouse","types":["uint"],"url":"https://clickhouse:8443","db":"zabbix","ssl_cert_file":"client.crt","ssl_key_file":"client.key","ssl_verify_peer":true,"ssl_verify_host":true}`,
 		"ZBX_HISTORYPROVIDER_0_SSL_KEY_PASSWORD": "key-secret",
 	}
-	if err := configureJSONHistoryProviders(env); err != nil {
+	if _, err := configureJSONHistoryProviders(env); err != nil {
 		t.Fatal(err)
 	}
 	value := env["ZBX_HISTORYPROVIDER_0"]
@@ -126,7 +128,7 @@ func TestJSONHistoryProviderAllowsOneCredential(t *testing.T) {
 		"ZBX_HISTORYPROVIDER_0":          `{"provider":"clickhouse","types":["uint"],"url":"http://clickhouse:8123"}`,
 		"ZBX_HISTORYPROVIDER_0_PASSWORD": "secret-password",
 	}
-	if err := configureJSONHistoryProviders(env); err != nil {
+	if _, err := configureJSONHistoryProviders(env); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(env["ZBX_HISTORYPROVIDER_0"], `password="secret-password"`) {
@@ -137,7 +139,7 @@ func TestJSONHistoryProviderAllowsOneCredential(t *testing.T) {
 func TestNativeElasticsearchHistoryProviderRemainsSupported(t *testing.T) {
 	want := `elasticsearch;value_types="uint",url=http://elasticsearch:9200`
 	env := bootstrap.Environment{"ZBX_HISTORYPROVIDER_0": want}
-	if err := configureJSONHistoryProviders(env); err != nil {
+	if _, err := configureJSONHistoryProviders(env); err != nil {
 		t.Fatal(err)
 	}
 	if env["ZBX_HISTORYPROVIDER_0"] != want {
@@ -151,7 +153,7 @@ func TestJSONAndNativeHistoryProvidersCanBeCombined(t *testing.T) {
 		"ZBX_HISTORYPROVIDER_0": `{"provider":"elasticsearch","types":["uint"],"url":"http://elasticsearch:9200"}`,
 		"ZBX_HISTORYPROVIDER_1": native,
 	}
-	if err := configureJSONHistoryProviders(env); err != nil {
+	if _, err := configureJSONHistoryProviders(env); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.HasPrefix(env["ZBX_HISTORYPROVIDER_0"], `elasticsearch;value_types="uint"`) {
@@ -220,7 +222,7 @@ func TestJSONHistoryProviderValidation(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			err := configureJSONHistoryProviders(test.env)
+			_, err := configureJSONHistoryProviders(test.env)
 			if test.wantErr == "" {
 				if err != nil {
 					t.Fatal(err)

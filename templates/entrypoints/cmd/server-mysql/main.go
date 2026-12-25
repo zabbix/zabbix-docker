@@ -14,7 +14,7 @@ const (
 	dbName       = "zabbix"
 )
 
-func prepareDB(env bootstrap.Environment, db *mysql.DB) error {
+func prepareDB(db *mysql.DB) error {
 	bootstrap.LogInfo("** Preparing database")
 
 	if err := db.Configure(dbName); err != nil {
@@ -27,7 +27,7 @@ func prepareDB(env bootstrap.Environment, db *mysql.DB) error {
 func prepareService(env bootstrap.Environment, db *mysql.DB) error {
 	bootstrap.LogInfo("** Preparing Zabbix server")
 
-	if err := prepareDB(env, db); err != nil {
+	if err := prepareDB(db); err != nil {
 		return err
 	}
 
@@ -39,7 +39,7 @@ func main() {
 	entry := bootstrap.DBService(serverBinary,
 		func(env bootstrap.Environment) error { return prepareService(env, mysql.NewForBackend(env)) },
 		secrets.WithDBInit(secrets.ServerMySQL,
-			func(env bootstrap.Environment) error { return prepareDB(env, mysql.NewForBackend(env)) }),
+			func(env bootstrap.Environment) error { return prepareDB(mysql.NewForBackend(env)) }),
 	)
 	entry = bootstrap.StorageInitEntrypoint(entry,
 		secrets.WithHistoryInit(secrets.ServerMySQL, storageinit.PrepareHistory),

@@ -2,7 +2,6 @@
 package secrets
 
 import (
-	"path/filepath"
 	"runtime"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
@@ -37,17 +36,13 @@ const (
 	AcceptLicense Command = "accept-license"
 )
 
-var (
-	externalSecretsRoot = platformSecretRoot(false)
-	internalSecretsRoot = platformSecretRoot(true)
-	dockerSecretsRoot   = platformDockerSecretsRoot()
-)
+var externalSecretsRoot, internalSecretsRoot, dockerSecretsRoot = platformSecretRoots()
 
-func platformDockerSecretsRoot() string {
+func platformSecretRoots() (external, internal, docker string) {
 	if runtime.GOOS == "windows" {
-		return platformSecretRoot(false)
+		return `C:\zabbix\secrets`, `C:\zabbix\secrets_internal`, `C:\zabbix\secrets`
 	}
-	return "/run/secrets"
+	return "/run/zabbix/secrets", "/run/zabbix/secrets_internal", "/run/secrets"
 }
 
 // WithService resolves service secrets before component preparation.
@@ -95,17 +90,6 @@ func withStorageInit(component Component, command Command,
 		}
 		return next(env)
 	}
-}
-
-func platformSecretRoot(internal bool) string {
-	name := "secrets"
-	if internal {
-		name = "secrets_internal"
-	}
-	if runtime.GOOS == "windows" {
-		return filepath.Join(`C:\zabbix`, name)
-	}
-	return filepath.Join("/run/zabbix", name)
 }
 
 // Resolve applies the explicit registry for one component and command.

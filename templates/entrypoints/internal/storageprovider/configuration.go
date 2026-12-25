@@ -19,19 +19,19 @@ type ProviderConfig struct {
 
 // Configuration caches decoded providers so preparation and rendering resolve secrets once.
 type Configuration struct {
-	env     bootstrap.Environment
-	param   *Parameter
-	names   []string
-	decoded map[string]ProviderConfig
+	Variables []bootstrap.IndexedVariable
+	env       bootstrap.Environment
+	param     *Parameter
+	decoded   map[string]ProviderConfig
 }
 
 // NewConfiguration validates provider indices. JSON and secrets are decoded on demand.
 func NewConfiguration(env bootstrap.Environment, param *Parameter) (*Configuration, error) {
-	names, err := param.IndexedNames(env)
+	variables, err := param.IndexedVariables(env)
 	if err != nil {
 		return nil, err
 	}
-	return &Configuration{env: env, param: param, names: names, decoded: make(map[string]ProviderConfig)}, nil
+	return &Configuration{env: env, param: param, Variables: variables, decoded: make(map[string]ProviderConfig)}, nil
 }
 
 // HasSchema reports whether the provider participates in schema initialization.
@@ -42,7 +42,8 @@ func HasSchema(env bootstrap.Environment, name string) bool {
 // ConfigsToPrepare decodes only providers with a non-empty _SCHEMA.
 func (c *Configuration) ConfigsToPrepare() ([]ProviderConfig, error) {
 	var configs []ProviderConfig
-	for _, name := range c.names {
+	for _, variable := range c.Variables {
+		name := variable.Name
 		if !HasSchema(c.env, name) {
 			continue
 		}

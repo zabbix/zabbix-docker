@@ -25,13 +25,13 @@ func PrepareTelemetry(env bootstrap.Environment) (int, error) {
 	return prepareProviders(env, storageprovider.Telemetry, "otel")
 }
 
-// ConfigureHistory prepares selected schemas and writes native history configuration.
-func ConfigureHistory(env bootstrap.Environment) error {
+// ConfigureHistory prepares selected schemas and returns the history variables for the native configuration.
+func ConfigureHistory(env bootstrap.Environment) ([]bootstrap.IndexedVariable, error) {
 	return configureProviders(env, storageprovider.History, "history")
 }
 
-// ConfigureTelemetry prepares selected schemas and writes native telemetry configuration.
-func ConfigureTelemetry(env bootstrap.Environment) error {
+// ConfigureTelemetry prepares selected schemas and returns the telemetry variables for the native configuration.
+func ConfigureTelemetry(env bootstrap.Environment) ([]bootstrap.IndexedVariable, error) {
 	return configureProviders(env, storageprovider.Telemetry, "otel")
 }
 
@@ -47,20 +47,22 @@ func prepareProviders(env bootstrap.Environment, param *storageprovider.Paramete
 	return prepareSchemas(env, configs, dataset)
 }
 
-func configureProviders(env bootstrap.Environment, param *storageprovider.Parameter, dataset string) error {
+func configureProviders(env bootstrap.Environment, param *storageprovider.Parameter, dataset string) ([]bootstrap.IndexedVariable, error) {
 	configuration, err := storageprovider.NewConfiguration(env, param)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	configs, err := configuration.ConfigsToPrepare()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := configuration.ConfigureNative(); err != nil {
-		return err
+		return nil, err
 	}
-	_, err = prepareSchemas(env, configs, dataset)
-	return err
+	if _, err := prepareSchemas(env, configs, dataset); err != nil {
+		return nil, err
+	}
+	return configuration.Variables, nil
 }
 
 type preparation struct {
@@ -87,6 +89,9 @@ func (p preparation) prepare(ctx context.Context) error {
 }
 
 func prepareSchemas(env bootstrap.Environment, configs []storageprovider.ProviderConfig, dataset string) (int, error) {
+	if len(configs) == 0 {
+		return 0, nil
+	}
 	ctx, stop := bootstrap.TerminationContext()
 	defer stop()
 

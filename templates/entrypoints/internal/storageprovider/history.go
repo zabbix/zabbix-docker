@@ -8,8 +8,6 @@ import (
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
 )
 
-const historyPrefix = "ZBX_HISTORYPROVIDER"
-
 var clickHouseHistory = providerDefinition{
 	valueTypes: true,
 	files:      tlsFiles,
@@ -20,7 +18,7 @@ var clickHouseHistory = providerDefinition{
 // History describes the server HistoryProvider parameter and the frontend
 // history providers. The frontend also accepts one unindexed JSON array.
 var History = &Parameter{
-	Prefix:        historyPrefix,
+	Prefix:        "ZBX_HISTORYPROVIDER",
 	Plural:        "ZBX_HISTORYPROVIDERS",
 	pluralInput:   true,
 	providerError: "provider must be clickhouse, elasticsearch or sql",

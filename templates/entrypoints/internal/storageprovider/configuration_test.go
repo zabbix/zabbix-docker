@@ -111,7 +111,7 @@ func TestFrontendIgnoresSchemaOptions(t *testing.T) {
 }
 
 func TestSchemaOptionsRequireProvider(t *testing.T) {
-	_, err := indexedNames(bootstrap.Environment{"ZBX_HISTORYPROVIDER_0_SCHEMA": `{"create":false}`}, historyPrefix)
+	_, err := History.IndexedVariables(bootstrap.Environment{"ZBX_HISTORYPROVIDER_0_SCHEMA": `{"create":false}`})
 	if err == nil {
 		t.Fatal("_SCHEMA accepted without a provider")
 	}

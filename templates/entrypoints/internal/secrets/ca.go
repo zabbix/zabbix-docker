@@ -10,7 +10,7 @@ import (
 
 func resolveSharedTLSDirectories(env bootstrap.Environment) error {
 	home := env["ZABBIX_USER_HOME_DIR"]
-	for _, dir := range []tlsDirectory{sslCertDir, sslKeyDir} {
+	for _, dir := range sharedTLSFiles {
 		category := filepath.FromSlash(dir.category)
 		current := filepath.Join(externalSecretsRoot, category)
 		env.SetDefaultNonEmpty(dir.location, current)
@@ -83,11 +83,11 @@ func resolveGlobalCA(managed *managedSecrets, env bootstrap.Environment, history
 		delete(env, "ZBX_SSLCALOCATION")
 		return nil
 	}
-	target := filepath.Join("ssl", "ca")
-	if err := prepareManagedCADir(managed, paths, target, extras); err != nil {
+	dir, err := prepareManagedCADir(managed, paths, filepath.Join("ssl", "ca"), extras)
+	if err != nil {
 		return err
 	}
-	env["ZBX_SSLCALOCATION"] = filepath.Join(internalSecretsRoot, target)
+	env["ZBX_SSLCALOCATION"] = dir
 	return nil
 }
 
@@ -104,11 +104,11 @@ func resolveWebAPMCA(managed *managedSecrets, env bootstrap.Environment) error {
 		delete(env, "ZBX_APM_CA_LOCATION")
 		return nil
 	}
-	target := filepath.Join("apm", "ca")
-	if err := prepareManagedCADir(managed, paths, target, nil); err != nil {
+	dir, err := prepareManagedCADir(managed, paths, filepath.Join("apm", "ca"), nil)
+	if err != nil {
 		return err
 	}
-	env["ZBX_APM_CA_LOCATION"] = filepath.Join(internalSecretsRoot, target)
+	env["ZBX_APM_CA_LOCATION"] = dir
 	return nil
 }
 
@@ -120,22 +120,23 @@ func resolveTelemetryCA(managed *managedSecrets, env bootstrap.Environment, spec
 	}
 	target := filepath.Join(filepath.FromSlash(spec.category), "ca")
 	file := takeSource(env, spec.inline, generatedProviderCAFileName(name, path))
-	if err := prepareManagedCADir(managed, map[string]string{}, target, []secretFile{file}); err != nil {
+	dir, err := prepareManagedCADir(managed, map[string]string{}, target, []secretFile{file})
+	if err != nil {
 		return fmt.Errorf("%s: %w", name, err)
 	}
-	env[spec.inline+"LOCATION"] = filepath.Join(internalSecretsRoot, target)
+	env[spec.inline+"LOCATION"] = dir
 	return nil
 }
 
-func prepareManagedCADir(managed *managedSecrets, paths map[string]string, target string, extras []secretFile) error {
+func prepareManagedCADir(managed *managedSecrets, paths map[string]string, target string, extras []secretFile) (string, error) {
 	if err := managed.prepareDirectory(paths, target, extras); err != nil {
-		return err
+		return "", err
 	}
 	target = filepath.Join(internalSecretsRoot, target)
 	if err := rehashDirectory(target); err != nil {
-		return fmt.Errorf("rehash CA directory %q: %w", target, err)
+		return "", fmt.Errorf("rehash CA directory %q: %w", target, err)
 	}
-	return nil
+	return target, nil
 }
 
 func generatedProviderFileName(variable, path, defaultExtension string) string {

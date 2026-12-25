@@ -106,12 +106,13 @@ func TestRestartAfterPartialCreation(t *testing.T) {
 		"ZBX_HISTORYPROVIDER_1":        fmt.Sprintf(`{"provider":"elasticsearch","url":%q,"types":["dbl","uint"]}`, es.URL),
 		"ZBX_HISTORYPROVIDER_1_SCHEMA": `{"create":true}`,
 	}
-	testutil.CheckError(t, ConfigureHistory(maps.Clone(env)), "ZBX_HISTORYPROVIDER_1")
+	_, err := ConfigureHistory(maps.Clone(env))
+	testutil.CheckError(t, err, "ZBX_HISTORYPROVIDER_1")
 	if !state.history.Load() || !state.dbl.Load() || state.uintTable.Load() {
 		t.Fatal("expected ClickHouse and the first Elasticsearch index to be created")
 	}
 	state.failUint.Store(false)
-	if err := ConfigureHistory(maps.Clone(env)); err != nil {
+	if _, err := ConfigureHistory(maps.Clone(env)); err != nil {
 		t.Fatal(err)
 	}
 	if !state.uintTable.Load() || state.historyCreates.Load() != 1 || state.dblCreates.Load() != 1 {

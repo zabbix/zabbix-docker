@@ -34,17 +34,12 @@ type tlsDirectory struct {
 	location, category string
 }
 
-var (
-	sslCertDir = tlsDirectory{"ZBX_SSLCERTLOCATION", "ssl/certs"}
-	sslKeyDir  = tlsDirectory{"ZBX_SSLKEYLOCATION", "ssl/keys"}
-)
-
 var sharedTLSFiles = []struct {
 	tlsDirectory
 	vault, historySuffix, extension string
 }{
-	{sslCertDir, "ZBX_VAULTTLSCERT", "_SSL_CERT", ".pem"},
-	{sslKeyDir, "ZBX_VAULTTLSKEY", "_SSL_KEY", ".key"},
+	{tlsDirectory{"ZBX_SSLCERTLOCATION", "ssl/certs"}, "ZBX_VAULTTLSCERT", "_SSL_CERT", ".pem"},
+	{tlsDirectory{"ZBX_SSLKEYLOCATION", "ssl/keys"}, "ZBX_VAULTTLSKEY", "_SSL_KEY", ".key"},
 }
 
 const webCerts = "/etc/zabbix/web/certs"

@@ -1,4 +1,4 @@
-// Package httpapi provides bounded HTTP requests for schema preparation.
+// Package httpapi provides bounded HTTP requests for schema preparation and Vault.
 package httpapi
 
 import (
@@ -25,6 +25,21 @@ func NewClient() *http.Client {
 	}
 }
 
+var ErrResponseTooLarge = errors.New("response exceeds 1 MiB")
+
+// ReadBody reads at most 1 MiB and rejects larger responses.
+func ReadBody(body io.Reader) ([]byte, error) {
+	const maxResponse = 1 << 20
+	data, err := io.ReadAll(io.LimitReader(body, maxResponse+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxResponse {
+		return nil, ErrResponseTooLarge
+	}
+	return data, nil
+}
+
 // Do limits response bodies to 1 MiB and leaves HTTP status handling to the caller.
 func Do(client *http.Client, req *http.Request) (Response, error) {
 	resp, err := client.Do(req)
@@ -32,13 +47,9 @@ func Do(client *http.Client, req *http.Request) (Response, error) {
 		return Response{}, fmt.Errorf("request: %w", err)
 	}
 	defer resp.Body.Close()
-	const maxResponse = 1 << 20
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxResponse+1))
+	data, err := ReadBody(resp.Body)
 	if err != nil {
 		return Response{}, err
-	}
-	if len(data) > maxResponse {
-		return Response{}, errors.New("response exceeds 1 MiB")
 	}
 	return Response{StatusCode: resp.StatusCode, Header: resp.Header, Body: data}, nil
 }

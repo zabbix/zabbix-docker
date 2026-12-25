@@ -4,40 +4,42 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
-func noWait() func(context.Context, time.Duration) error {
-	return func(context.Context, time.Duration) error { return nil }
-}
-
 func TestRetryRepeatsUntilSuccess(t *testing.T) {
-	calls := 0
-	retries := 0
-	err := Retry(context.Background(), RetryOptions{
-		Interval: time.Hour,
-		OnRetry:  func(error) { retries++ },
-		Wait:     noWait(),
-	}, func() error {
-		calls++
-		if calls < 3 {
-			return errors.New("not ready")
-		}
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		calls := 0
+		retries := 0
+		err := Retry(context.Background(), RetryOptions{
+			Interval: time.Hour,
+			OnRetry:  func(error) { retries++ },
+		}, func() error {
+			calls++
+			if calls < 3 {
+				return errors.New("not ready")
+			}
 
-		return nil
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if calls != 3 || retries != 2 {
+			t.Fatalf("calls = %d, retries = %d, want 3 and 2", calls, retries)
+		}
+		if elapsed := time.Since(start); elapsed != 2*time.Hour {
+			t.Fatalf("elapsed = %s, want 2h", elapsed)
+		}
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if calls != 3 || retries != 2 {
-		t.Fatalf("calls = %d, retries = %d, want 3 and 2", calls, retries)
-	}
 }
 
 func TestRetryGivesUpAfterAttempts(t *testing.T) {
 	calls := 0
 	last := errors.New("connection refused")
-	err := Retry(context.Background(), RetryOptions{Attempts: 3, Wait: noWait()}, func() error {
+	err := Retry(context.Background(), RetryOptions{Attempts: 3}, func() error {
 		calls++
 
 		return last
@@ -53,7 +55,7 @@ func TestRetryGivesUpAfterAttempts(t *testing.T) {
 func TestRetryKeepsTheMessageOfAStoppedFailure(t *testing.T) {
 	calls := 0
 	fatal := errors.New("access denied")
-	err := Retry(context.Background(), RetryOptions{Wait: noWait()}, func() error {
+	err := Retry(context.Background(), RetryOptions{}, func() error {
 		calls++
 
 		return Stop(fatal)
@@ -84,13 +86,17 @@ func TestRetryStopsWithTheContext(t *testing.T) {
 }
 
 func TestWaitReturnsWhenTheContextEnds(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		time.AfterFunc(time.Second, cancel)
 
-	if err := Wait(ctx, time.Hour); !errors.Is(err, context.Canceled) {
-		t.Fatalf("error = %v, want %v", err, context.Canceled)
-	}
-	if err := Wait(context.Background(), time.Millisecond); err != nil {
-		t.Fatal(err)
-	}
+		start := time.Now()
+		if err := Wait(ctx, time.Hour); !errors.Is(err, context.Canceled) {
+			t.Fatalf("error = %v, want %v", err, context.Canceled)
+		}
+		if elapsed := time.Since(start); elapsed != time.Second {
+			t.Fatalf("elapsed = %s, want 1s", elapsed)
+		}
+	})
 }

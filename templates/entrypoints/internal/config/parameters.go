@@ -3,16 +3,13 @@ package config
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
 )
-
-type indexedParam struct {
-	param    string
-	variable string
-}
 
 func CopyTemplate(templatePath, runtimePath string, mode os.FileMode) error {
 	data, err := os.ReadFile(templatePath)
@@ -68,28 +65,11 @@ func WriteIndexedParameter(configPath, param string, variables []bootstrap.Index
 	return rewriteParameter(configPath, param, values, false)
 }
 
-func collectIndexedParams(env bootstrap.Environment, paramByPrefix map[string]string) ([]indexedParam, error) {
-	prefixes := make([]string, 0, len(paramByPrefix))
-	for prefix := range paramByPrefix {
-		prefixes = append(prefixes, prefix)
-	}
-
-	variables, err := bootstrap.CollectIndexed(env, prefixes, true)
-	if err != nil {
-		return nil, err
-	}
-
-	params := make([]indexedParam, 0, len(variables))
-	for _, variable := range variables {
-		params = append(params, indexedParam{
-			param:    paramByPrefix[variable.Prefix],
-			variable: variable.Name,
-		})
-	}
-	return params, nil
+func collectIndexedParams(env bootstrap.Environment, paramByPrefix map[string]string) ([]bootstrap.IndexedVariable, error) {
+	return bootstrap.CollectIndexed(env, slices.Collect(maps.Keys(paramByPrefix)), true)
 }
 
-func replaceIndexedParamsAtEnd(configPath string, paramByPrefix map[string]string, params []indexedParam) error {
+func replaceIndexedParamsAtEnd(configPath string, paramByPrefix map[string]string, params []bootstrap.IndexedVariable) error {
 	original, lines, err := readLines(configPath)
 	if err != nil {
 		return err
@@ -122,7 +102,7 @@ func replaceIndexedParamsAtEnd(configPath string, paramByPrefix map[string]strin
 			updatedLines = append(updatedLines, "")
 		}
 		for _, entry := range params {
-			updatedLines = append(updatedLines, entry.param+"=${"+entry.variable+"}")
+			updatedLines = append(updatedLines, paramByPrefix[entry.Prefix]+"=${"+entry.Name+"}")
 		}
 	}
 

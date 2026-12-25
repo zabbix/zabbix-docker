@@ -2,16 +2,9 @@ package storageprovider
 
 import "strings"
 
-const telemetryPrefix = "ZBX_TELEMETRYPROVIDER"
-
 var clickHouseTelemetry = providerDefinition{
 	files: tlsFiles,
-	web: []string{
-		"provider", "url", "db", "vault_path", "ssl_cert_file", "ssl_key_file",
-		"ssl_ca_file", "ssl_ca_location",
-		"ssl_key_password", "ssl_verify_peer", "ssl_verify_host",
-		"username", "password",
-	},
+	web:   []string{"provider"},
 	// The frontend distinguishes empty strings from missing options (null).
 	webDefaults: map[string]any{
 		"url": "", "db": "", "username": "", "password": "", "vault_path": "",
@@ -24,7 +17,7 @@ var clickHouseTelemetry = providerDefinition{
 
 // Telemetry supports one indexed provider; the plural variable is output-only.
 var Telemetry = &Parameter{
-	Prefix:        telemetryPrefix,
+	Prefix:        "ZBX_TELEMETRYPROVIDER",
 	Plural:        "ZBX_TELEMETRYPROVIDERS",
 	maxProviders:  1,
 	providerError: "provider must be clickhouse",

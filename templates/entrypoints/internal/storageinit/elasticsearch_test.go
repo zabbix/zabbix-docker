@@ -28,7 +28,7 @@ func TestMixedHistorySchemas(t *testing.T) {
 		"ZBX_HISTORYPROVIDER_1_SCHEMA":   `{"create":false}`,
 		"ZBX_TELEMETRYPROVIDER_0_SCHEMA": "invalid telemetry _SCHEMA",
 	}
-	if err := ConfigureHistory(env); err != nil {
+	if _, err := ConfigureHistory(env); err != nil {
 		t.Fatal(err)
 	}
 	if chCalls == 0 || esCalls == 0 {

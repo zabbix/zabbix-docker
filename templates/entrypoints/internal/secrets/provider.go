@@ -46,27 +46,32 @@ func (p *plan) addProviders(env bootstrap.Environment, component Component, comm
 	if history {
 		family = "history"
 		if isWeb(component) {
-			p.addValues("providers/history-0", true, "ZBX_HISTORYPROVIDERS_USERNAME", "ZBX_HISTORYPROVIDERS_PASSWORD")
+			p.addProvider(param.Plural, "providers/history-0", component, history)
 		}
 	}
-	names, err := param.IndexedNames(env)
+	variables, err := param.IndexedVariables(env)
 	if err != nil {
 		return err
 	}
-	for index, name := range names {
+	for _, variable := range variables {
+		name := variable.Name
 		if command != Service && !storageprovider.HasSchema(env, name) {
 			continue
 		}
 		if command == InitTelemetry && storageprovider.UsesVault(env[name]) {
 			p.addVault(env, component)
 		}
-		p.addProvider(name, "providers/"+family+"-"+strconv.Itoa(index), component, history)
+		p.addProvider(name, "providers/"+family+"-"+strconv.Itoa(variable.Index), component, history)
 	}
 	return nil
 }
 
 func (p *plan) addProvider(base, category string, component Component, history bool) {
-	if history && !isWeb(component) {
+	if history && isWeb(component) {
+		p.addValues(category, true, base+"_USERNAME", base+"_PASSWORD")
+		return
+	}
+	if history {
 		p.history = append(p.history, base)
 	}
 	for _, secret := range storageprovider.SecretDefinitions {
