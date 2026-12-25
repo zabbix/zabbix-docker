@@ -353,7 +353,7 @@ func (c vaultClient) request(ctx context.Context, method, reqURL string, body []
 		_ = resp.Body.Close()
 
 		if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-			statusErr := fmt.Errorf("vault request failed with status %s", resp.Status)
+			statusErr := vaultStatusError(resp.Status, responseBody)
 			if !retryableVaultStatus(resp.StatusCode) {
 				return bootstrap.Stop(statusErr)
 			}
@@ -372,6 +372,24 @@ func (c vaultClient) request(ctx context.Context, method, reqURL string, body []
 	}
 
 	return data, nil
+}
+
+func vaultStatusError(status string, body []byte) error {
+	err := fmt.Errorf("vault request failed with status %s", status)
+	var details struct {
+		Errors    []string `json:"errors"`
+		ErrorCode string   `json:"ErrorCode"`
+	}
+	if json.Unmarshal(body, &details) != nil {
+		return err
+	}
+	if len(details.Errors) > 0 {
+		return fmt.Errorf("%w: %s", err, strings.Join(details.Errors, ", "))
+	}
+	if details.ErrorCode != "" {
+		return fmt.Errorf("%w: %s", err, details.ErrorCode)
+	}
+	return err
 }
 
 func readVaultResponse(body io.Reader) ([]byte, error) {

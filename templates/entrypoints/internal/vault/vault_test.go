@@ -423,25 +423,26 @@ func TestRequestWithRetry(t *testing.T) {
 }
 
 func TestRequestWithRetryRejectsHTTPError(t *testing.T) {
-	client := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
-		return &http.Response{
-			StatusCode: http.StatusForbidden,
-			Status:     "403 Forbidden",
-			Body:       io.NopCloser(strings.NewReader("denied: sensitive response")),
-		}, nil
-	})}
+	const status = "vault request failed with status 403 Forbidden"
+	for _, test := range []struct{ body, want string }{
+		{`{"errors":["invalid token","permission denied"],"auth":{"client_token":"secret"}}`, status + ": invalid token, permission denied"},
+		{`{"ErrorCode":"APPAP004E","Content":"secret"}`, status + ": APPAP004E"},
+		{`{"errors":[],"data":{"password":"secret"}}`, status},
+		{"denied: sensitive response", status},
+	} {
+		client := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusForbidden,
+				Status:     "403 Forbidden",
+				Body:       io.NopCloser(strings.NewReader(test.body)),
+			}, nil
+		})}
 
-	_, err := testVaultClient(client, nil).request(context.Background(), http.MethodGet, "https://vault.example.test/secret", nil, func(*http.Request) {})
-	if err != nil {
-		if !strings.Contains(err.Error(), "403 Forbidden") {
-			t.Fatalf("unexpected error: %v", err)
+		_, err := testVaultClient(client, nil).request(context.Background(), http.MethodGet, "https://vault.example.test/secret", nil, func(*http.Request) {})
+		if err == nil || err.Error() != test.want {
+			t.Fatalf("error = %v, want %q", err, test.want)
 		}
-		if strings.Contains(err.Error(), "sensitive response") {
-			t.Fatalf("Vault response body was exposed: %v", err)
-		}
-		return
 	}
-	t.Fatal("HTTP error was accepted")
 }
 
 func TestRequestWithRetryRetriesTemporaryHTTPError(t *testing.T) {
