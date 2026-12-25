@@ -296,7 +296,7 @@ func TestClickHouseConnectionUsesProviderCADirectory(t *testing.T) {
 	globalCA := filepath.Join(t.TempDir(), "global-ca")
 	conn, err := clickHouseConnection(context.Background(), bootstrap.Environment{
 		"ZBX_SSLCALOCATION": globalCA,
-	}, "history", map[string]any{
+	}, map[string]any{
 		"url":             "https://clickhouse:8443",
 		"ssl_ca_location": providerCA,
 	})

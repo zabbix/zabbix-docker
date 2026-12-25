@@ -43,7 +43,7 @@ func clickHousePreparation(ctx context.Context, env bootstrap.Environment, datas
 		return preparation{}, err
 	}
 
-	conn, err := clickHouseConnection(ctx, env, dataset, config.Fields)
+	conn, err := clickHouseConnection(ctx, env, config.Fields)
 	if err != nil {
 		return preparation{}, err
 	}
@@ -68,31 +68,34 @@ func clickHousePreparation(ctx context.Context, env bootstrap.Environment, datas
 	}}, nil
 }
 
-func clickHouseConnection(ctx context.Context, env bootstrap.Environment, dataset string, fields map[string]any) (clickhouse.Connection, error) {
-	values := make(map[string]string)
-	keys := []string{
-		"url", "username", "password", "source_ip",
-		"ssl_ca_location", "ssl_cert_file", "ssl_key_file", "ssl_key_password",
-	}
-	if dataset == "otel" {
-		keys = append(keys, "vault_path")
-	}
-	for _, key := range keys {
-		if value := fields[key]; value != nil {
-			text, ok := value.(string)
-			if !ok {
-				return clickhouse.Connection{}, fmt.Errorf("%s must be a string, got %T", key, value)
-			}
-			values[key] = text
+func clickHouseConnection(ctx context.Context, env bootstrap.Environment, fields map[string]any) (clickhouse.Connection, error) {
+	var err error
+	stringField := func(key string) string {
+		value := fields[key]
+		if value == nil || err != nil {
+			return ""
 		}
+		text, ok := value.(string)
+		if !ok {
+			err = fmt.Errorf("%s must be a string, got %T", key, value)
+		}
+		return text
 	}
 
 	conn := clickhouse.Connection{
-		URL: values["url"], Username: values["username"], Password: values["password"],
-		SourceIP: values["source_ip"], CertFile: values["ssl_cert_file"],
-		KeyFile: values["ssl_key_file"], KeyPassword: values["ssl_key_password"],
+		URL:         stringField("url"),
+		Username:    stringField("username"),
+		Password:    stringField("password"),
+		SourceIP:    stringField("source_ip"),
+		CADirectory: stringField("ssl_ca_location"),
+		CertFile:    stringField("ssl_cert_file"),
+		KeyFile:     stringField("ssl_key_file"),
+		KeyPassword: stringField("ssl_key_password"),
 	}
-	var err error
+	vaultPath := stringField("vault_path")
+	if err != nil {
+		return clickhouse.Connection{}, err
+	}
 	if conn.SourceIP == "" {
 		conn.SourceIP = env["ZBX_SOURCEIP"]
 	}
@@ -106,7 +109,6 @@ func clickHouseConnection(ctx context.Context, env bootstrap.Environment, datase
 		return clickhouse.Connection{}, err
 	}
 
-	conn.CADirectory = values["ssl_ca_location"]
 	if conn.CADirectory == "" {
 		conn.CADirectory = env["ZBX_SSLCALOCATION"]
 	}
@@ -119,7 +121,7 @@ func clickHouseConnection(ctx context.Context, env bootstrap.Environment, datase
 		return clickhouse.Connection{}, err
 	}
 
-	if vaultPath := values["vault_path"]; vaultPath != "" {
+	if vaultPath != "" {
 		if conn.Username != "" || conn.Password != "" {
 			return clickhouse.Connection{}, errors.New("vault_path cannot be combined with username/password for schema preparation")
 		}
