@@ -54,8 +54,11 @@ func prepareService(env bootstrap.Environment, runtimePath string) error {
 	return nil
 }
 
-func entrypoint(env bootstrap.Environment, args []string) error {
-	if len(args) > 0 && args[0] == acceptLicenseCommand {
+func withLicense(service bootstrap.Entrypoint) bootstrap.Entrypoint {
+	return func(env bootstrap.Environment, args []string) error {
+		if len(args) == 0 || args[0] != acceptLicenseCommand {
+			return service(env, args)
+		}
 		if len(args) != 1 {
 			return fmt.Errorf("usage: accept-license (set ZBX_EULAVERSION in the environment)")
 		}
@@ -72,13 +75,11 @@ func entrypoint(env bootstrap.Environment, args []string) error {
 		bootstrap.LogInfo("** Executing: %q", command)
 		return bootstrap.Execute(command, env)
 	}
-
-	service := bootstrap.Service(bridgeAdapterBinary, func(env bootstrap.Environment) error {
-		return prepareService(env, "/tmp/"+allowedMethodsConfigFile)
-	})
-	return service(env, args)
 }
 
 func main() {
-	bootstrap.Main(secrets.WithService(secrets.Bridge, bridgeAdapterBinary, entrypoint))
+	prepare := secrets.WithService(secrets.Bridge, func(env bootstrap.Environment) error {
+		return prepareService(env, "/tmp/"+allowedMethodsConfigFile)
+	})
+	bootstrap.Main(withLicense(bootstrap.Service(bridgeAdapterBinary, prepare)))
 }

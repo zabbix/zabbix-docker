@@ -25,9 +25,10 @@ func prepareDB(db *mysql.DB) error {
 	return db.Prepare(schemaPath)
 }
 
-func prepareService(env bootstrap.Environment, db *mysql.DB) error {
+func prepareService(env bootstrap.Environment) error {
 	bootstrap.LogInfo("** Preparing Zabbix proxy")
 
+	db := mysql.NewForBackend(env)
 	if err := prepareDB(db); err != nil {
 		return err
 	}
@@ -38,11 +39,11 @@ func prepareService(env bootstrap.Environment, db *mysql.DB) error {
 
 func main() {
 	entry := bootstrap.DBService(proxyBinary,
-		func(env bootstrap.Environment) error { return prepareService(env, mysql.NewForBackend(env)) },
+		secrets.WithService(secrets.ProxyMySQL, prepareService),
 		secrets.WithDBInit(secrets.ProxyMySQL,
 			func(env bootstrap.Environment) error { return prepareDB(mysql.NewForBackend(env)) }),
 	)
 	entry = bootstrap.StorageInitEntrypoint(entry, nil,
 		secrets.WithTelemetryInit(secrets.ProxyMySQL, storageinit.PrepareTelemetry))
-	bootstrap.Main(secrets.WithService(secrets.ProxyMySQL, proxyBinary, entry))
+	bootstrap.Main(entry)
 }

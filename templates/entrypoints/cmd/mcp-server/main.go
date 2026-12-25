@@ -32,8 +32,8 @@ func prepareService(env bootstrap.Environment, runtimeRulePath string) error {
 }
 
 func main() {
-	entry := bootstrap.Service(mcpServerBinary, func(env bootstrap.Environment) error {
+	prepare := secrets.WithService(secrets.MCPServer, func(env bootstrap.Environment) error {
 		return prepareService(env, "/tmp/zabbix_mcp_server_tool_access.conf")
 	})
-	bootstrap.Main(secrets.WithService(secrets.MCPServer, mcpServerBinary, entry))
+	bootstrap.Main(bootstrap.Service(mcpServerBinary, prepare))
 }
