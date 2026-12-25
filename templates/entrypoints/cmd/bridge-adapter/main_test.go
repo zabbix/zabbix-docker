@@ -22,7 +22,10 @@ func newPrepareServiceFixture(t *testing.T) (bootstrap.Environment, string) {
 		t.Fatal(err)
 	}
 
-	runtimePath := filepath.Join(t.TempDir(), allowedMethodsConfigFile)
+	originalDir := runtimeDir
+	runtimeDir = t.TempDir()
+	t.Cleanup(func() { runtimeDir = originalDir })
+	runtimePath := filepath.Join(runtimeDir, allowedMethodsConfigFile)
 
 	return bootstrap.Environment{"ZABBIX_CONF_DIR": configDir}, runtimePath
 }
@@ -32,7 +35,7 @@ func TestPrepareService(t *testing.T) {
 	templatePath := filepath.Join(env["ZABBIX_CONF_DIR"], allowedMethodsConfigFile)
 	env["ZBX_ALLOWEDAPIMETHODS_0"] = "apiinfo.version"
 	env["ZBX_ALLOWEDAPIMETHODS_1"] = "host.get"
-	if err := prepareService(env, runtimePath); err != nil {
+	if err := prepareService(env); err != nil {
 		t.Fatal(err)
 	}
 
@@ -67,7 +70,7 @@ func TestPrepareServiceWithoutAllowedMethods(t *testing.T) {
 	env, runtimePath := newPrepareServiceFixture(t)
 	env["ZABBIX_CONF_DIR"] = "/nonexistent"
 
-	if err := prepareService(env, runtimePath); err != nil {
+	if err := prepareService(env); err != nil {
 		t.Fatal(err)
 	}
 
@@ -83,7 +86,7 @@ func TestPrepareServiceRejectsIncompleteIndexes(t *testing.T) {
 	env, runtimePath := newPrepareServiceFixture(t)
 	env["ZBX_ALLOWEDAPIMETHODS_1"] = "host.get"
 
-	err := prepareService(env, runtimePath)
+	err := prepareService(env)
 	if err == nil || !strings.Contains(err.Error(), "index 0 is missing") {
 		t.Fatalf("prepareService() error = %v, want missing index error", err)
 	}
@@ -96,7 +99,7 @@ func TestPrepareServiceRejectsEmptyAllowedMethod(t *testing.T) {
 	env, runtimePath := newPrepareServiceFixture(t)
 	env["ZBX_ALLOWEDAPIMETHODS_0"] = ""
 
-	err := prepareService(env, runtimePath)
+	err := prepareService(env)
 	if err == nil || !strings.Contains(err.Error(), "ZBX_ALLOWEDAPIMETHODS_0 must not be empty") {
 		t.Fatalf("prepareService() error = %v, want empty value error", err)
 	}
@@ -158,11 +161,9 @@ func TestAcceptLicenseRejectsExtraArguments(t *testing.T) {
 }
 
 func TestNativeLicenseCommandValidatesAllowedMethods(t *testing.T) {
-	env, runtimePath := newPrepareServiceFixture(t)
+	env, _ := newPrepareServiceFixture(t)
 	env["ZBX_ALLOWEDAPIMETHODS_1"] = "host.get"
-	entry := withLicense(bootstrap.Service(bridgeAdapterBinary, func(env bootstrap.Environment) error {
-		return prepareService(env, runtimePath)
-	}))
+	entry := withLicense(bootstrap.Service(bridgeAdapterBinary, prepareService))
 	err := entry(env, []string{bridgeAdapterBinary, "license", "show"})
 	testutil.CheckError(t, err, "index 0 is missing")
 }
@@ -183,7 +184,7 @@ func TestPrepareServiceWithReadOnlyConfig(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	if err := prepareService(env, runtimePath); err != nil {
+	if err := prepareService(env); err != nil {
 		t.Fatal(err)
 	}
 	data := testutil.ReadFile(t, runtimePath)
