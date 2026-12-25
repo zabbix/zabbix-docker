@@ -1,5 +1,4 @@
-// Package vault fetches database credentials from HashiCorp Vault or
-// CyberArk, mirroring the Vault support of Zabbix server itself.
+// Package vault fetches credentials from HashiCorp Vault or CyberArk.
 package vault
 
 import (
@@ -11,14 +10,13 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
 )
 
-// Credentials contains a database username and password fetched from Vault.
+// Credentials contains a username and password fetched from Vault.
 type Credentials struct {
 	Username string
 	Password string
@@ -28,7 +26,8 @@ type Credentials struct {
 // configured. It returns nil without an error when Vault is not used for the
 // database.
 func ResolveDBCredentials(env bootstrap.Environment) (*Credentials, error) {
-	if env["ZBX_VAULTDBPATH"] == "" {
+	path := env["ZBX_VAULTDBPATH"]
+	if path == "" {
 		return nil, nil
 	}
 
@@ -37,7 +36,7 @@ func ResolveDBCredentials(env bootstrap.Environment) (*Credentials, error) {
 	ctx, stop := bootstrap.TerminationContext()
 	defer stop()
 
-	creds, err := Fetch(ctx, env)
+	creds, err := Fetch(ctx, env, path)
 	if err != nil {
 		return nil, err
 	}
@@ -45,27 +44,27 @@ func ResolveDBCredentials(env bootstrap.Environment) (*Credentials, error) {
 	return &creds, nil
 }
 
-// Fetch retrieves the credentials from the Vault selected by ZBX_VAULT.
-func Fetch(ctx context.Context, env bootstrap.Environment) (Credentials, error) {
+// Fetch retrieves credentials at path from the Vault selected by ZBX_VAULT.
+func Fetch(ctx context.Context, env bootstrap.Environment, path string) (Credentials, error) {
 	vaultURL := strings.TrimSuffix(env["ZBX_VAULTURL"], "/")
-	dbPath := strings.Trim(env["ZBX_VAULTDBPATH"], "/")
+	path = strings.Trim(path, "/")
 
-	if vaultURL == "" || dbPath == "" {
-		return Credentials{}, errors.New("if ZBX_VAULT is used, ZBX_VAULTURL and ZBX_VAULTDBPATH must be set")
+	if vaultURL == "" || path == "" {
+		return Credentials{}, errors.New("ZBX_VAULTURL and a Vault secret path must be set")
 	}
 
 	switch env["ZBX_VAULT"] {
 	case "HashiCorp":
-		return fetchHashiCorp(ctx, env, vaultURL, dbPath)
+		return fetchHashiCorp(ctx, env, vaultURL, path)
 	case "CyberArk":
-		return fetchCyberArk(ctx, env, vaultURL, dbPath)
+		return fetchCyberArk(ctx, env, vaultURL, path)
 	default:
 		return Credentials{}, errors.New("ZBX_VAULT has wrong value: HashiCorp or CyberArk are supported")
 	}
 }
 
-func fetchHashiCorp(ctx context.Context, env bootstrap.Environment, baseURL, dbPath string) (Credentials, error) {
-	reqURL := hashicorpURL(baseURL, env["ZBX_VAULTPREFIX"], dbPath)
+func fetchHashiCorp(ctx context.Context, env bootstrap.Environment, baseURL, path string) (Credentials, error) {
+	reqURL := hashicorpURL(baseURL, env["ZBX_VAULTPREFIX"], path)
 
 	bootstrap.LogInfo("***** VAULT URL: %s", reqURL)
 
@@ -80,8 +79,8 @@ func fetchHashiCorp(ctx context.Context, env bootstrap.Environment, baseURL, dbP
 		return Credentials{}, err
 	}
 
-	data, err := client.request(ctx, http.MethodGet, reqURL, nil, func(req *http.Request) {
-		req.Header.Set("X-Vault-Token", token)
+	data, err := client.request(ctx, http.MethodGet, reqURL, nil, http.Header{
+		"X-Vault-Token": {token},
 	})
 	if err != nil {
 		return Credentials{}, err
@@ -91,23 +90,14 @@ func fetchHashiCorp(ctx context.Context, env bootstrap.Environment, baseURL, dbP
 }
 
 func resolveHashiCorpToken(ctx context.Context, env bootstrap.Environment, baseURL string, client vaultClient) (string, error) {
-	token := env["VAULT_TOKEN"]
-	roleID := env["ZBX_VAULTAPPROLEID"]
-	secretID := env["ZBX_VAULTAPPSECRETID"]
-
-	if token != "" {
+	if token := env["VAULT_TOKEN"]; token != "" {
 		return token, nil
 	}
 
-	if roleID == "" {
-		if secretID != "" {
-			return "", errors.New("ZBX_VAULTAPPSECRETID is set but ZBX_VAULTAPPROLEID is not set")
-		}
-
-		return "", errors.New("either VAULT_TOKEN or ZBX_VAULTAPPROLEID must be set when ZBX_VAULT=HashiCorp")
-	}
-	if secretID == "" {
-		return "", errors.New("ZBX_VAULTAPPROLEID is set but ZBX_VAULTAPPSECRETID is not set")
+	roleID := env["ZBX_VAULTAPPROLEID"]
+	secretID := env["ZBX_VAULTAPPSECRETID"]
+	if roleID == "" || secretID == "" {
+		return "", errors.New("set VAULT_TOKEN or both ZBX_VAULTAPPROLEID and ZBX_VAULTAPPSECRETID for HashiCorp Vault")
 	}
 
 	return loginHashiCorpAppRole(ctx, client, baseURL, roleID, secretID)
@@ -119,10 +109,9 @@ func loginHashiCorpAppRole(ctx context.Context, client vaultClient, baseURL, rol
 		SecretID string `json:"secret_id"`
 	}{RoleID: roleID, SecretID: secretID})
 
-	data, err := client.request(ctx, http.MethodPost, baseURL+"/v1/auth/approle/login", payload,
-		func(req *http.Request) {
-			req.Header.Set("Content-Type", "application/json")
-		})
+	data, err := client.request(ctx, http.MethodPost, baseURL+"/v1/auth/approle/login", payload, http.Header{
+		"Content-Type": {"application/json"},
+	})
 	if err != nil {
 		return "", fmt.Errorf("login to HashiCorp Vault with AppRole: %w", err)
 	}
@@ -147,21 +136,14 @@ func loginHashiCorpAppRole(ctx context.Context, client vaultClient, baseURL, rol
 }
 
 func hashicorpTLSConfig(env bootstrap.Environment) (*tls.Config, error) {
-	verify, err := vaultTLSVerification(env["ZBX_VAULT_SSL_VERIFY"])
-	if err != nil {
-		return nil, err
-	}
-	return vaultTLSConfig(env, !verify, nil)
-}
-
-func vaultTLSVerification(value string) (bool, error) {
+	value := env["ZBX_VAULT_SSL_VERIFY"]
 	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "", "1", "true", "yes", "on":
-		return true, nil
+		return vaultTLSConfig(env, false, nil)
 	case "0", "false", "no", "off":
-		return false, nil
+		return vaultTLSConfig(env, true, nil)
 	default:
-		return false, fmt.Errorf("invalid ZBX_VAULT_SSL_VERIFY value %q", value)
+		return nil, fmt.Errorf("invalid ZBX_VAULT_SSL_VERIFY value %q", value)
 	}
 }
 
@@ -178,22 +160,22 @@ func vaultTLSConfig(env bootstrap.Environment, insecure bool, certificates []tls
 	return config, nil
 }
 
-func hashicorpURL(baseURL, configuredPrefix, dbPath string) string {
+func hashicorpURL(baseURL, configuredPrefix, path string) string {
 	prefix := strings.Trim(configuredPrefix, "/")
 	if prefix == "" {
 		// KV v2 API expects "data" right after the mount point (the first
 		// path segment), the same way Zabbix server resolves its Vault paths.
-		mount, secretPath, found := strings.Cut(dbPath, "/")
+		mount, secretPath, found := strings.Cut(path, "/")
 		if !found {
 			// No mount point in the path; keep the legacy shell entrypoint
 			// behaviour of repeating the single segment.
-			secretPath = dbPath
+			secretPath = path
 		}
 		prefix = "v1/" + mount + "/data"
-		dbPath = secretPath
+		path = secretPath
 	}
 
-	return baseURL + "/" + prefix + "/" + dbPath
+	return baseURL + "/" + prefix + "/" + path
 }
 
 func decodeHashiCorp(data []byte) (Credentials, error) {
@@ -209,46 +191,26 @@ func decodeHashiCorp(data []byte) (Credentials, error) {
 	if err := json.Unmarshal(data, &resp); err != nil {
 		return Credentials{}, fmt.Errorf("decode HashiCorp Vault response: %w", err)
 	}
-
 	if len(resp.Errors) != 0 {
 		return Credentials{}, fmt.Errorf("error getting secrets from vault: %s", strings.Join(resp.Errors, ", "))
 	}
-	if resp.Data.Data.Username == "" {
-		return Credentials{}, errors.New("vault response from HashiCorp does not contain a database username")
-	}
-	if resp.Data.Data.Password == nil {
-		return Credentials{}, errors.New("vault response from HashiCorp does not contain a database password")
-	}
 
-	return Credentials{Username: resp.Data.Data.Username, Password: *resp.Data.Data.Password}, nil
+	return newCredentials("HashiCorp", resp.Data.Data.Username, resp.Data.Data.Password)
 }
 
-func fetchCyberArk(ctx context.Context, env bootstrap.Environment, baseURL, dbPath string) (Credentials, error) {
+func fetchCyberArk(ctx context.Context, env bootstrap.Environment, baseURL, path string) (Credentials, error) {
 	certFile := env["ZBX_VAULTTLSCERTFILE"]
 	if certFile == "" {
 		return Credentials{}, errors.New("if CyberArk is used, a Vault certificate file must be set")
 	}
 
-	certPEM, err := os.ReadFile(certFile)
-	if err != nil {
-		return Credentials{}, fmt.Errorf("read CyberArk certificate: %w", err)
-	}
-
-	keyPEM := certPEM
-	keyFile := env["ZBX_VAULTTLSKEYFILE"]
-	if keyFile != "" {
-		keyPEM, err = os.ReadFile(keyFile)
-		if err != nil {
-			return Credentials{}, fmt.Errorf("read CyberArk private key: %w", err)
-		}
-	}
-
-	cert, err := tls.X509KeyPair(certPEM, keyPEM)
+	keyFile := env.ValueOrDefaultNonEmpty("ZBX_VAULTTLSKEYFILE", certFile)
+	cert, err := tls.LoadX509KeyPair(certFile, keyFile)
 	if err != nil {
 		return Credentials{}, fmt.Errorf("load CyberArk client certificate: %w", err)
 	}
 
-	reqURL := cyberArkURL(baseURL, env["ZBX_VAULTPREFIX"], dbPath)
+	reqURL := cyberArkURL(baseURL, env["ZBX_VAULTPREFIX"], path)
 
 	bootstrap.LogInfo("***** VAULT URL: %s", reqURL)
 
@@ -258,8 +220,8 @@ func fetchCyberArk(ctx context.Context, env bootstrap.Environment, baseURL, dbPa
 	}
 	client := newVaultClient(tlsConfig)
 
-	data, err := client.request(ctx, http.MethodGet, reqURL, nil, func(req *http.Request) {
-		req.Header.Set("Content-Type", "application/json")
+	data, err := client.request(ctx, http.MethodGet, reqURL, nil, http.Header{
+		"Content-Type": {"application/json"},
 	})
 	if err != nil {
 		return Credentials{}, err
@@ -268,14 +230,14 @@ func fetchCyberArk(ctx context.Context, env bootstrap.Environment, baseURL, dbPa
 	return decodeCyberArk(data)
 }
 
-func cyberArkURL(baseURL, prefix, dbPath string) string {
+func cyberArkURL(baseURL, prefix, path string) string {
 	if prefix == "" {
 		prefix = "/AIMWebService/api/Accounts?"
 	} else if !strings.HasPrefix(prefix, "/") {
 		prefix = "/" + prefix
 	}
 
-	return baseURL + prefix + dbPath
+	return baseURL + prefix + path
 }
 
 func decodeCyberArk(data []byte) (Credentials, error) {
@@ -290,20 +252,19 @@ func decodeCyberArk(data []byte) (Credentials, error) {
 	if resp.ErrorCode != "" {
 		return Credentials{}, fmt.Errorf("error getting secrets from vault: %s", resp.ErrorCode)
 	}
-	if resp.Username == "" {
-		return Credentials{}, errors.New("vault response from CyberArk does not contain a database username")
-	}
-	if resp.Password == nil {
-		return Credentials{}, errors.New("vault response from CyberArk does not contain a database password")
-	}
 
-	return Credentials{Username: resp.Username, Password: *resp.Password}, nil
+	return newCredentials("CyberArk", resp.Username, resp.Password)
 }
 
-func vaultTransport(tlsConfig *tls.Config) *http.Transport {
-	clone := http.DefaultTransport.(*http.Transport).Clone()
-	clone.TLSClientConfig = tlsConfig
-	return clone
+func newCredentials(provider, username string, password *string) (Credentials, error) {
+	if username == "" {
+		return Credentials{}, fmt.Errorf("vault response from %s does not contain a username", provider)
+	}
+	if password == nil {
+		return Credentials{}, fmt.Errorf("vault response from %s does not contain a password", provider)
+	}
+
+	return Credentials{Username: username, Password: *password}, nil
 }
 
 const (
@@ -322,13 +283,14 @@ type vaultClient struct {
 // newVaultClient returns a client with the standard timeout, retry policy and
 // the given TLS configuration.
 func newVaultClient(tlsConfig *tls.Config) vaultClient {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.TLSClientConfig = tlsConfig
 	return vaultClient{
-		http: &http.Client{Timeout: 10 * time.Second, Transport: vaultTransport(tlsConfig)},
+		http: &http.Client{Timeout: 10 * time.Second, Transport: transport},
 	}
 }
 
-func (c vaultClient) request(ctx context.Context, method, reqURL string, body []byte,
-	configure func(*http.Request)) ([]byte, error) {
+func (c vaultClient) request(ctx context.Context, method, reqURL string, body []byte, headers http.Header) ([]byte, error) {
 	var data []byte
 	err := bootstrap.Retry(ctx, bootstrap.RetryOptions{
 		Attempts: maxAttempts,
@@ -343,7 +305,7 @@ func (c vaultClient) request(ctx context.Context, method, reqURL string, body []
 			return bootstrap.Stop(err)
 		}
 
-		configure(req)
+		req.Header = headers.Clone()
 		resp, err := c.http.Do(req)
 		if err != nil {
 			return err

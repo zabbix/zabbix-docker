@@ -19,12 +19,6 @@ import (
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/testutil"
 )
 
-type roundTripFunc func(*http.Request) (*http.Response, error)
-
-func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
-	return f(req)
-}
-
 func TestHashiCorpURL(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -94,19 +88,18 @@ func TestHashiCorpUsesSSLCALocation(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(caDir, "vault-ca.pem"), ca, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	credentials, err := Fetch(context.Background(), bootstrap.Environment{
+	creds, err := Fetch(context.Background(), bootstrap.Environment{
 		"ZBX_VAULT":            "HashiCorp",
 		"ZBX_VAULTURL":         server.URL,
-		"ZBX_VAULTDBPATH":      "secret/database",
 		"ZBX_VAULT_SSL_VERIFY": "true",
 		"ZBX_SSLCALOCATION":    caDir,
 		"VAULT_TOKEN":          "token",
-	})
+	}, "secret/database")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if credentials.Username != "zabbix" || credentials.Password != "secret" {
-		t.Fatalf("credentials=%#v", credentials)
+	if creds.Username != "zabbix" || creds.Password != "secret" {
+		t.Fatalf("credentials=%#v", creds)
 	}
 }
 
@@ -143,17 +136,22 @@ func TestDecodeHashiCorp(t *testing.T) {
 		{
 			name:      "missing username",
 			response:  `{"data":{"data":{"password":"secret"}}}`,
-			wantError: "database username",
+			wantError: "username",
 		},
 		{
 			name:      "empty username",
 			response:  `{"data":{"data":{"username":"","password":"secret"}}}`,
-			wantError: "database username",
+			wantError: "username",
 		},
 		{
 			name:      "missing password",
 			response:  `{"data":{"data":{"username":"zabbix"}}}`,
-			wantError: "database password",
+			wantError: "password",
+		},
+		{
+			name:      "error with credentials",
+			response:  `{"errors":["access denied"],"data":{"data":{"username":"zabbix","password":"secret"}}}`,
+			wantError: "access denied",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -211,19 +209,14 @@ func TestDecodeCyberArk(t *testing.T) {
 			response: `{"UserName":"zabbix","Content":""}`,
 		},
 		{
-			name:      "missing username",
-			response:  `{"Content":"secret"}`,
-			wantError: "database username",
-		},
-		{
-			name:      "empty username",
-			response:  `{"UserName":"","Content":"secret"}`,
-			wantError: "database username",
+			name:      "provider error",
+			response:  `{"ErrorCode":"APPAP004E"}`,
+			wantError: "APPAP004E",
 		},
 		{
 			name:      "missing password",
 			response:  `{"UserName":"zabbix"}`,
-			wantError: "database password",
+			wantError: "password",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -247,12 +240,11 @@ func TestDBCredentialsResolvedSecrets(t *testing.T) {
 			env := bootstrap.Environment{
 				"ZBX_VAULT": "HashiCorp", "ZBX_VAULTURL": server.URL, "ZBX_VAULTDBPATH": "secret/database",
 			}
-			secrets := map[string]string{"VAULT_TOKEN": "token"}
 			if mode == "approle" {
-				secrets = map[string]string{"ZBX_VAULTAPPROLEID": "role", "ZBX_VAULTAPPSECRETID": "secret"}
-			}
-			for name, value := range secrets {
-				env[name] = value
+				env["ZBX_VAULTAPPROLEID"] = "role"
+				env["ZBX_VAULTAPPSECRETID"] = "secret"
+			} else {
+				env["VAULT_TOKEN"] = "token"
 			}
 			creds, err := ResolveDBCredentials(env)
 			if err != nil {
@@ -270,6 +262,9 @@ func vaultHandler(t *testing.T, mode string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v1/auth/approle/login":
+			if r.Method != http.MethodPost || r.Header.Get("Content-Type") != "application/json" {
+				t.Errorf("unexpected AppRole method %s or content type %q", r.Method, r.Header.Get("Content-Type"))
+			}
 			var payload map[string]string
 			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 				t.Error(err)
@@ -287,50 +282,6 @@ func vaultHandler(t *testing.T, mode string) http.HandlerFunc {
 			t.Errorf("unexpected request: %s", r.URL.Path)
 			http.NotFound(w, r)
 		}
-	}
-}
-
-func TestHashiCorpAppRoleLogin(t *testing.T) {
-	client := &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
-		if req.Method != http.MethodPost {
-			t.Fatalf("request method = %s, want POST", req.Method)
-		}
-		if req.URL.String() != "https://vault.example.test/v1/auth/approle/login" {
-			t.Fatalf("request URL = %s", req.URL)
-		}
-		if req.Header.Get("Content-Type") != "application/json" {
-			t.Fatalf("content type = %q", req.Header.Get("Content-Type"))
-		}
-
-		var payload struct {
-			RoleID   string `json:"role_id"`
-			SecretID string `json:"secret_id"`
-		}
-		if err := json.NewDecoder(req.Body).Decode(&payload); err != nil {
-			t.Fatal(err)
-		}
-		if payload.RoleID != "role" || payload.SecretID != "secret" {
-			t.Fatalf("unexpected AppRole payload: %#v", payload)
-		}
-
-		return &http.Response{
-			StatusCode: http.StatusOK,
-			Status:     "200 OK",
-			Body: io.NopCloser(strings.NewReader(
-				`{"auth":{"client_token":"approle-token"}}`,
-			)),
-		}, nil
-	})}
-
-	token, err := resolveHashiCorpToken(context.Background(), bootstrap.Environment{
-		"ZBX_VAULTAPPROLEID":   "role",
-		"ZBX_VAULTAPPSECRETID": "secret",
-	}, "https://vault.example.test", testVaultClient(client, nil))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if token != "approle-token" {
-		t.Fatalf("token = %q", token)
 	}
 }
 
@@ -353,72 +304,30 @@ func TestHashiCorpTokenAuthentication(t *testing.T) {
 }
 
 func TestHashiCorpAuthenticationValidation(t *testing.T) {
-	tests := []struct {
-		name string
-		env  bootstrap.Environment
-		want string
-	}{
-		{
-			name: "role ID without secret ID",
-			env:  bootstrap.Environment{"ZBX_VAULTAPPROLEID": "role"},
-			want: "ZBX_VAULTAPPSECRETID is not set",
-		},
-		{
-			name: "secret ID without role ID",
-			env:  bootstrap.Environment{"ZBX_VAULTAPPSECRETID": "secret"},
-			want: "ZBX_VAULTAPPROLEID is not set",
-		},
-		{
-			name: "no authentication",
-			want: "either VAULT_TOKEN or ZBX_VAULTAPPROLEID",
-		},
-	}
-
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			_, err := resolveHashiCorpToken(context.Background(), test.env, "https://vault.example.test", testVaultClient(&http.Client{}, nil))
-			if err == nil || !strings.Contains(err.Error(), test.want) {
-				t.Fatalf("error = %v, want containing %q", err, test.want)
-			}
-		})
+	for _, env := range []bootstrap.Environment{
+		{},
+		{"ZBX_VAULTAPPROLEID": "role"},
+		{"ZBX_VAULTAPPSECRETID": "secret"},
+	} {
+		_, err := resolveHashiCorpToken(context.Background(), env, "https://vault.example.test", testVaultClient(&http.Client{}, nil))
+		testutil.CheckError(t, err, "ZBX_VAULTAPPROLEID and ZBX_VAULTAPPSECRETID")
 	}
 }
 
-func TestHashiCorpAppRoleLoginRequiresToken(t *testing.T) {
-	client := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
-		return &http.Response{
-			StatusCode: http.StatusOK,
-			Status:     "200 OK",
-			Body:       io.NopCloser(strings.NewReader(`{"auth":{}}`)),
-		}, nil
-	})}
-
-	_, err := loginHashiCorpAppRole(context.Background(), testVaultClient(client, nil), "https://vault.example.test", "role", "secret")
-	if err == nil || !strings.Contains(err.Error(), "client token") {
-		t.Fatalf("error = %v, want missing client token", err)
-	}
-}
-
-func TestRequestWithRetry(t *testing.T) {
-	client := &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
-		if req.Header.Get("X-Vault-Token") != "token" {
-			t.Fatalf("unexpected Vault token: %q", req.Header.Get("X-Vault-Token"))
-		}
-		return &http.Response{
-			StatusCode: http.StatusOK,
-			Status:     "200 OK",
-			Body:       io.NopCloser(strings.NewReader(`{"data":"ok"}`)),
-		}, nil
-	})}
-
-	data, err := testVaultClient(client, nil).request(context.Background(), http.MethodGet, "https://vault.example.test/secret", nil, func(req *http.Request) {
-		req.Header.Set("X-Vault-Token", "token")
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(data) != `{"data":"ok"}` {
-		t.Fatalf("response = %s", data)
+func TestHashiCorpAppRoleLoginRejectsInvalidResponse(t *testing.T) {
+	for _, test := range []struct{ body, want string }{
+		{`{"auth":{}}`, "client token"},
+		{`{"errors":["login failed"],"auth":{"client_token":"token"}}`, "login failed"},
+	} {
+		client := &http.Client{Transport: testutil.RoundTripFunc(func(*http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Status:     "200 OK",
+				Body:       io.NopCloser(strings.NewReader(test.body)),
+			}, nil
+		})}
+		_, err := loginHashiCorpAppRole(context.Background(), testVaultClient(client, nil), "https://vault.example.test", "role", "secret")
+		testutil.CheckError(t, err, test.want)
 	}
 }
 
@@ -430,7 +339,7 @@ func TestRequestWithRetryRejectsHTTPError(t *testing.T) {
 		{`{"errors":[],"data":{"password":"secret"}}`, status},
 		{"denied: sensitive response", status},
 	} {
-		client := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		client := &http.Client{Transport: testutil.RoundTripFunc(func(*http.Request) (*http.Response, error) {
 			return &http.Response{
 				StatusCode: http.StatusForbidden,
 				Status:     "403 Forbidden",
@@ -438,7 +347,7 @@ func TestRequestWithRetryRejectsHTTPError(t *testing.T) {
 			}, nil
 		})}
 
-		_, err := testVaultClient(client, nil).request(context.Background(), http.MethodGet, "https://vault.example.test/secret", nil, func(*http.Request) {})
+		_, err := testVaultClient(client, nil).request(context.Background(), http.MethodGet, "https://vault.example.test/secret", nil, nil)
 		if err == nil || err.Error() != test.want {
 			t.Fatalf("error = %v, want %q", err, test.want)
 		}
@@ -454,7 +363,7 @@ func TestRequestWithRetryRetriesTemporaryHTTPError(t *testing.T) {
 	}
 
 	attempts := 0
-	client := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+	client := &http.Client{Transport: testutil.RoundTripFunc(func(*http.Request) (*http.Response, error) {
 		attempts++
 		if attempts == 1 {
 			return &http.Response{
@@ -470,7 +379,7 @@ func TestRequestWithRetryRetriesTemporaryHTTPError(t *testing.T) {
 		}, nil
 	})}
 
-	data, err := testVaultClient(client, recordDelay).request(context.Background(), http.MethodGet, "https://vault.example.test/secret", nil, func(*http.Request) {})
+	data, err := testVaultClient(client, recordDelay).request(context.Background(), http.MethodGet, "https://vault.example.test/secret", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -498,12 +407,12 @@ func TestRequestWithRetryGivesUp(t *testing.T) {
 	}
 
 	attempts := 0
-	client := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+	client := &http.Client{Transport: testutil.RoundTripFunc(func(*http.Request) (*http.Response, error) {
 		attempts++
 		return nil, errors.New("connection refused")
 	})}
 
-	_, err := testVaultClient(client, countSleep).request(context.Background(), http.MethodGet, "https://vault.example.test/secret", nil, func(*http.Request) {})
+	_, err := testVaultClient(client, countSleep).request(context.Background(), http.MethodGet, "https://vault.example.test/secret", nil, nil)
 	if err == nil {
 		t.Fatal("unavailable vault did not result in an error")
 	}
@@ -518,9 +427,9 @@ func TestRequestWithRetryGivesUp(t *testing.T) {
 	}
 }
 
-func TestVaultTransportPreservesProxySupport(t *testing.T) {
+func TestNewVaultClientPreservesProxySupport(t *testing.T) {
 	tlsConfig := &tls.Config{ServerName: "vault.example.test"}
-	transport := vaultTransport(tlsConfig)
+	transport := newVaultClient(tlsConfig).http.Transport.(*http.Transport)
 	if transport.Proxy == nil {
 		t.Fatal("Vault transport does not use proxy environment variables")
 	}
