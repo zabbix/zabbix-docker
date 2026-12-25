@@ -103,6 +103,6 @@ func updatePluginConfig(homeDir, configDir string) error {
 }
 
 func main() {
-	entry := bootstrap.Service(agent2Binary, prepareService)
-	bootstrap.Main(secrets.WithService(secrets.Agent2, agent2Binary, entry))
+	entry := bootstrap.Service(agent2Binary, secrets.WithService(secrets.Agent2, prepareService))
+	bootstrap.Main(entry)
 }

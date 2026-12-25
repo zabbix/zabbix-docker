@@ -46,26 +46,18 @@ func platformSecretRoots() (external, internal, docker string) {
 }
 
 // WithService resolves service secrets before component preparation.
-// Initialization handlers resolve their own narrower secret plans.
-func WithService(component Component, binary string, next bootstrap.Entrypoint) bootstrap.Entrypoint {
-	return func(env bootstrap.Environment, args []string) error {
-		service := len(args) == 0
-		if binary != "" {
-			_, service = bootstrap.ServiceArgs(args, binary)
-		}
-		if service {
-			if err := Resolve(env, component, Service); err != nil {
-				return err
-			}
-		}
-		return next(env, args)
-	}
+func WithService(component Component, prepare func(bootstrap.Environment) error) func(bootstrap.Environment) error {
+	return withSecrets(component, Service, prepare)
 }
 
 // WithDBInit resolves database-initialization secrets before next.
 func WithDBInit(component Component, next func(bootstrap.Environment) error) func(bootstrap.Environment) error {
+	return withSecrets(component, InitDB, next)
+}
+
+func withSecrets(component Component, command Command, next func(bootstrap.Environment) error) func(bootstrap.Environment) error {
 	return func(env bootstrap.Environment) error {
-		if err := Resolve(env, component, InitDB); err != nil {
+		if err := Resolve(env, component, command); err != nil {
 			return err
 		}
 		return next(env)

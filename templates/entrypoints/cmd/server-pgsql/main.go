@@ -25,9 +25,10 @@ func prepareDB(db *postgresql.DB) error {
 	return db.Prepare(schemaPath, timescaleDBSchemaPath)
 }
 
-func prepareService(env bootstrap.Environment, db *postgresql.DB) error {
+func prepareService(env bootstrap.Environment) error {
 	bootstrap.LogInfo("** Preparing Zabbix server")
 
+	db := postgresql.NewForBackend(env)
 	if err := prepareDB(db); err != nil {
 		return err
 	}
@@ -39,12 +40,12 @@ func prepareService(env bootstrap.Environment, db *postgresql.DB) error {
 
 func main() {
 	entry := bootstrap.DBService(serverBinary,
-		func(env bootstrap.Environment) error { return prepareService(env, postgresql.NewForBackend(env)) },
+		secrets.WithService(secrets.ServerPgSQL, prepareService),
 		secrets.WithDBInit(secrets.ServerPgSQL,
 			func(env bootstrap.Environment) error { return prepareDB(postgresql.NewForBackend(env)) }),
 	)
 	entry = bootstrap.StorageInitEntrypoint(entry,
 		secrets.WithHistoryInit(secrets.ServerPgSQL, storageinit.PrepareHistory),
 		secrets.WithTelemetryInit(secrets.ServerPgSQL, storageinit.PrepareTelemetry))
-	bootstrap.Main(secrets.WithService(secrets.ServerPgSQL, serverBinary, entry))
+	bootstrap.Main(entry)
 }

@@ -26,18 +26,23 @@ func useSecretRoots(t *testing.T) (external, internal, standard string) {
 	return external, internal, standard
 }
 
-func TestResolveSecretsMaterializesInline(t *testing.T) {
+func TestWithServiceMaterializesInlineBeforePreparation(t *testing.T) {
 	_, internal, _ := useSecretRoots(t)
 	env := bootstrap.Environment{"ZBX_TLSACCEPT": "cert", "ZBX_TLSCERT": "certificate"}
-	if err := Resolve(env, MCPServer, Service); err != nil {
+	var certFile string
+	prepare := WithService(MCPServer, func(env bootstrap.Environment) error {
+		certFile = env["ZBX_TLSCERTFILE"]
+		return nil
+	})
+	if err := prepare(env); err != nil {
 		t.Fatal(err)
 	}
 	if _, exists := env["ZBX_TLSCERT"]; exists {
 		t.Fatal("inline secret was not removed")
 	}
 	want := filepath.Join(internal, "tls", "ZBX_TLSCERTFILE")
-	if env["ZBX_TLSCERTFILE"] != want {
-		t.Fatalf("ZBX_TLSCERTFILE=%q, want %q", env["ZBX_TLSCERTFILE"], want)
+	if certFile != want {
+		t.Fatalf("ZBX_TLSCERTFILE=%q, want %q", certFile, want)
 	}
 	data, err := os.ReadFile(want)
 	if err != nil || string(data) != "certificate" {
@@ -586,35 +591,16 @@ func TestWithServiceSkipsCustomCommands(t *testing.T) {
 	_, internal, _ := useSecretRoots(t)
 	secret := filepath.Join(internal, "tls", "key")
 	testutil.WriteFile(t, secret, "key")
-	for _, test := range []struct {
-		name      string
-		component Component
-		binary    string
-		args      []string
-	}{
-		{"binary image", MCPServer, "/usr/sbin/zabbix_mcp_server", []string{"sh"}},
-		{"web image", WebMySQL, "", []string{"-f"}},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			env := bootstrap.Environment{"ZBX_TLSCERT": "certificate"}
-			called := false
-			entry := WithService(test.component, test.binary, func(got bootstrap.Environment, args []string) error {
-				called = true
-				if got["ZBX_TLSCERT"] != "certificate" {
-					t.Fatal("custom command environment was modified")
-				}
-				return nil
-			})
-			if err := entry(env, test.args); err != nil {
-				t.Fatal(err)
-			}
-			if !called {
-				t.Fatal("custom command was not forwarded")
-			}
-			if !bootstrap.RegularFile(secret) {
-				t.Fatal("custom command removed a generated secret")
-			}
-		})
+
+	env := bootstrap.Environment{"ZBX_TLSCERT": "certificate"}
+	entry := bootstrap.Service("component", WithService(MCPServer, func(bootstrap.Environment) error {
+		t.Fatal("custom command prepared the service")
+		return nil
+	}))
+	command := filepath.Join(t.TempDir(), "missing")
+	testutil.CheckError(t, entry(env, []string{command}), "execute "+command)
+	if env["ZBX_TLSCERT"] != "certificate" || !bootstrap.RegularFile(secret) {
+		t.Fatal("custom command modified secrets")
 	}
 }
 

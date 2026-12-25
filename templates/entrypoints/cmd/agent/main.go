@@ -51,6 +51,6 @@ func prepareService(env bootstrap.Environment) error {
 }
 
 func main() {
-	entry := bootstrap.Service(agentBinary, prepareService)
-	bootstrap.Main(secrets.WithService(secrets.Agent, agentBinary, entry))
+	entry := bootstrap.Service(agentBinary, secrets.WithService(secrets.Agent, prepareService))
+	bootstrap.Main(entry)
 }

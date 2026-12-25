@@ -46,8 +46,8 @@ func prepareService(env bootstrap.Environment) error {
 }
 
 func main() {
-	entry := bootstrap.Service(proxyBinary, prepareService)
+	entry := bootstrap.Service(proxyBinary, secrets.WithService(secrets.ProxySQLite, prepareService))
 	entry = bootstrap.StorageInitEntrypoint(entry, nil,
 		secrets.WithTelemetryInit(secrets.ProxySQLite, storageinit.PrepareTelemetry))
-	bootstrap.Main(secrets.WithService(secrets.ProxySQLite, proxyBinary, entry))
+	bootstrap.Main(entry)
 }

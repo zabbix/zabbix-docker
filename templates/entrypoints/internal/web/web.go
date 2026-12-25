@@ -47,18 +47,22 @@ type Options struct {
 // the shared web entrypoint flow.
 func Entrypoint[T DB](newDB func(bootstrap.Environment) T, opts Options) bootstrap.Entrypoint {
 	return func(env bootstrap.Environment, args []string) error {
-		return Run(env, newDB(env), opts, args)
+		if len(args) != 0 {
+			return bootstrap.Execute(args, env)
+		}
+
+		component := secrets.WebMySQL
+		if opts.DBType == PostgreSQL {
+			component = secrets.WebPgSQL
+		}
+		if err := secrets.Resolve(env, component, secrets.Service); err != nil {
+			return err
+		}
+		return run(env, newDB(env), opts)
 	}
 }
 
-// Run prepares PHP, the web server and the database connection, executes
-// the entrypoint hooks and finally starts the configured server stack.
-// Non-empty args short-circuit the preparation and are executed instead.
-func Run(env bootstrap.Environment, db DB, opts Options, args []string) error {
-	if len(args) != 0 {
-		return bootstrap.Execute(args, env)
-	}
-
+func run(env bootstrap.Environment, db DB, opts Options) error {
 	bootstrap.LogInfo("** Preparing Zabbix web-interface (%s) with %s database",
 		serverDisplayName(opts.Server), databaseDisplayName(opts.DBType))
 

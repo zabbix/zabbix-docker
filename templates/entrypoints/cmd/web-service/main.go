@@ -18,6 +18,6 @@ func prepareService(env bootstrap.Environment) error {
 }
 
 func main() {
-	entry := bootstrap.Service(webServiceBinary, prepareService)
-	bootstrap.Main(secrets.WithService(secrets.WebService, webServiceBinary, entry))
+	entry := bootstrap.Service(webServiceBinary, secrets.WithService(secrets.WebService, prepareService))
+	bootstrap.Main(entry)
 }

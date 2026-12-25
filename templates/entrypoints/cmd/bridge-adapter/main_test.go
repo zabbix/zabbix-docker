@@ -152,20 +152,24 @@ func TestLicenseCommand(t *testing.T) {
 }
 
 func TestEntrypointRequiresVersionBeforePreparingConfiguration(t *testing.T) {
-	err := entrypoint(bootstrap.Environment{}, []string{acceptLicenseCommand})
-	if err == nil || !strings.Contains(err.Error(), "set ZBX_EULAVERSION") {
-		t.Fatalf("entrypoint() error = %v, want explicit EULA version requirement", err)
-	}
+	entry := withLicense(nil)
+	err := entry(bootstrap.Environment{}, []string{acceptLicenseCommand})
+	testutil.CheckError(t, err, "set ZBX_EULAVERSION")
 }
 
 func TestAcceptLicenseRejectsExtraArguments(t *testing.T) {
-	err := entrypoint(bootstrap.Environment{"ZBX_EULAVERSION": "2026-09-29"}, []string{acceptLicenseCommand, "--version", "another-version"})
+	entry := withLicense(nil)
+	err := entry(bootstrap.Environment{"ZBX_EULAVERSION": "2026-09-29"}, []string{acceptLicenseCommand, "--version", "another-version"})
 	testutil.CheckError(t, err, "usage: accept-license")
 }
 
 func TestNativeLicenseCommandValidatesAllowedMethods(t *testing.T) {
-	env := bootstrap.Environment{"ZBX_ALLOWEDAPIMETHODS_1": "host.get"}
-	err := entrypoint(env, []string{bridgeAdapterBinary, "license", "show"})
+	env, runtimePath := newPrepareServiceFixture(t)
+	env["ZBX_ALLOWEDAPIMETHODS_1"] = "host.get"
+	entry := withLicense(bootstrap.Service(bridgeAdapterBinary, func(env bootstrap.Environment) error {
+		return prepareService(env, runtimePath)
+	}))
+	err := entry(env, []string{bridgeAdapterBinary, "license", "show"})
 	testutil.CheckError(t, err, "index 0 is missing")
 }
 

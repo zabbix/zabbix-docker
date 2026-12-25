@@ -11,6 +11,17 @@ import (
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/testutil"
 )
 
+func TestEntrypointSkipsPreparationForCustomCommands(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	entry := Entrypoint(func(bootstrap.Environment) DB {
+		t.Fatal("custom command initialized the database")
+		return nil
+	}, Options{DBType: MySQL, Server: Nginx})
+
+	env := bootstrap.Environment{"MYSQL_PASSWORD_FILE": "missing"}
+	testutil.CheckError(t, entry(env, []string{"-f"}), "execute -f")
+}
+
 func TestPreparePHPUsesFrontendSettings(t *testing.T) {
 	root := t.TempDir()
 	phpConfig := filepath.Join(root, "php-fpm.conf")
