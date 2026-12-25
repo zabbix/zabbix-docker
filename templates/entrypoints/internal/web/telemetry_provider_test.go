@@ -9,28 +9,25 @@ import (
 )
 
 func TestWebTelemetryTLSPaths(t *testing.T) {
-	for _, path := range []string{"/custom/team/client.pem"} {
-		t.Run(path, func(t *testing.T) {
-			raw, err := json.Marshal(map[string]any{
-				"provider": "clickhouse", "ssl_cert_file": path, "ssl_key_file": path,
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
-			env := bootstrap.Environment{"ZBX_TELEMETRYPROVIDER_0": string(raw)}
-			if err := configureWebTelemetryProviders(env); err != nil {
-				t.Fatal(err)
-			}
-			var providers []map[string]any
-			if err := json.Unmarshal([]byte(env["ZBX_TELEMETRYPROVIDERS"]), &providers); err != nil {
-				t.Fatal(err)
-			}
-			for _, field := range []string{"ssl_cert_file", "ssl_key_file"} {
-				if got := providers[0][field]; got != path {
-					t.Errorf("%s = %v, want %s", field, got, path)
-				}
-			}
-		})
+	const path = "/custom/team/client.pem"
+	raw, err := json.Marshal(map[string]any{
+		"provider": "clickhouse", "ssl_cert_file": path, "ssl_key_file": path,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := bootstrap.Environment{"ZBX_TELEMETRYPROVIDER_0": string(raw)}
+	if err := configureWebTelemetryProviders(env); err != nil {
+		t.Fatal(err)
+	}
+	var providers []map[string]any
+	if err := json.Unmarshal([]byte(env["ZBX_TELEMETRYPROVIDERS"]), &providers); err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"ssl_cert_file", "ssl_key_file"} {
+		if got := providers[0][field]; got != path {
+			t.Errorf("%s = %v, want %s", field, got, path)
+		}
 	}
 }
 
