@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
@@ -293,7 +295,7 @@ func TestHashiCorpTokenAuthentication(t *testing.T) {
 			"ZBX_VAULTAPPSECRETID": "unused-secret",
 		},
 		"https://vault.example.test",
-		testVaultClient(&http.Client{}, nil),
+		&http.Client{},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -309,7 +311,7 @@ func TestHashiCorpAuthenticationValidation(t *testing.T) {
 		{"ZBX_VAULTAPPROLEID": "role"},
 		{"ZBX_VAULTAPPSECRETID": "secret"},
 	} {
-		_, err := resolveHashiCorpToken(context.Background(), env, "https://vault.example.test", testVaultClient(&http.Client{}, nil))
+		_, err := resolveHashiCorpToken(context.Background(), env, "https://vault.example.test", &http.Client{})
 		testutil.CheckError(t, err, "ZBX_VAULTAPPROLEID and ZBX_VAULTAPPSECRETID")
 	}
 }
@@ -326,28 +328,37 @@ func TestHashiCorpAppRoleLoginRejectsInvalidResponse(t *testing.T) {
 				Body:       io.NopCloser(strings.NewReader(test.body)),
 			}, nil
 		})}
-		_, err := loginHashiCorpAppRole(context.Background(), testVaultClient(client, nil), "https://vault.example.test", "role", "secret")
+		_, err := loginHashiCorpAppRole(context.Background(), client, "https://vault.example.test", "role", "secret")
 		testutil.CheckError(t, err, test.want)
 	}
 }
 
-func TestRequestWithRetryRejectsHTTPError(t *testing.T) {
+func TestRequestDoesNotRetryPermanentErrors(t *testing.T) {
 	const status = "vault request failed with status 403 Forbidden"
-	for _, test := range []struct{ body, want string }{
-		{`{"errors":["invalid token","permission denied"],"auth":{"client_token":"secret"}}`, status + ": invalid token, permission denied"},
-		{`{"ErrorCode":"APPAP004E","Content":"secret"}`, status + ": APPAP004E"},
-		{`{"errors":[],"data":{"password":"secret"}}`, status},
-		{"denied: sensitive response", status},
+	for _, test := range []struct {
+		code       int
+		body, want string
+	}{
+		{403, `{"errors":["invalid token","permission denied"],"auth":{"client_token":"secret"}}`, status + ": invalid token, permission denied"},
+		{403, `{"ErrorCode":"APPAP004E","Content":"secret"}`, status + ": APPAP004E"},
+		{403, `{"errors":[],"data":{"password":"secret"}}`, status},
+		{403, "denied: sensitive response", status},
+		{200, strings.Repeat("x", (1<<20)+1), "vault response exceeds 1 MiB"},
 	} {
+		attempts := 0
 		client := &http.Client{Transport: testutil.RoundTripFunc(func(*http.Request) (*http.Response, error) {
+			attempts++
 			return &http.Response{
-				StatusCode: http.StatusForbidden,
-				Status:     "403 Forbidden",
+				StatusCode: test.code,
+				Status:     fmt.Sprintf("%d %s", test.code, http.StatusText(test.code)),
 				Body:       io.NopCloser(strings.NewReader(test.body)),
 			}, nil
 		})}
 
-		_, err := testVaultClient(client, nil).request(context.Background(), http.MethodGet, "https://vault.example.test/secret", nil, nil)
+		_, err := requestWithRetry(context.Background(), client, http.MethodGet, "https://vault.example.test/secret", nil, nil)
+		if attempts != 1 {
+			t.Fatalf("HTTP %d: attempts = %d, want 1", test.code, attempts)
+		}
 		if err == nil || err.Error() != test.want {
 			t.Fatalf("error = %v, want %q", err, test.want)
 		}
@@ -355,13 +366,6 @@ func TestRequestWithRetryRejectsHTTPError(t *testing.T) {
 }
 
 func TestRequestWithRetryRetriesTemporaryHTTPError(t *testing.T) {
-	var delays []time.Duration
-	recordDelay := func(_ context.Context, delay time.Duration) error {
-		delays = append(delays, delay)
-
-		return nil
-	}
-
 	attempts := 0
 	client := &http.Client{Transport: testutil.RoundTripFunc(func(*http.Request) (*http.Response, error) {
 		attempts++
@@ -379,71 +383,45 @@ func TestRequestWithRetryRetriesTemporaryHTTPError(t *testing.T) {
 		}, nil
 	})}
 
-	data, err := testVaultClient(client, recordDelay).request(context.Background(), http.MethodGet, "https://vault.example.test/secret", nil, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if attempts != 2 || len(delays) != 1 || delays[0] != retryDelay {
-		t.Fatalf("attempts = %d, delays = %v", attempts, delays)
-	}
-	if string(data) != `{"data":"ok"}` {
-		t.Fatalf("response = %s", data)
-	}
-}
-
-func TestReadVaultResponseRejectsOversizedBody(t *testing.T) {
-	_, err := readVaultResponse(strings.NewReader(strings.Repeat("x", maxRespSize+1)))
-	if err == nil || !strings.Contains(err.Error(), "exceeds") {
-		t.Fatalf("oversized Vault response error = %v", err)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		data, err := requestWithRetry(context.Background(), client, http.MethodGet, "https://vault.example.test/secret", nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if elapsed := time.Since(start); attempts != 2 || elapsed != retryDelay {
+			t.Fatalf("attempts = %d, elapsed = %s, want 2 and %s", attempts, elapsed, retryDelay)
+		}
+		if string(data) != `{"data":"ok"}` {
+			t.Fatalf("response = %s", data)
+		}
+	})
 }
 
 func TestRequestWithRetryGivesUp(t *testing.T) {
-	sleeps := 0
-	countSleep := func(context.Context, time.Duration) error {
-		sleeps++
-
-		return nil
-	}
-
 	attempts := 0
 	client := &http.Client{Transport: testutil.RoundTripFunc(func(*http.Request) (*http.Response, error) {
 		attempts++
 		return nil, errors.New("connection refused")
 	})}
 
-	_, err := testVaultClient(client, countSleep).request(context.Background(), http.MethodGet, "https://vault.example.test/secret", nil, nil)
-	if err == nil {
-		t.Fatal("unavailable vault did not result in an error")
-	}
-	if !strings.Contains(err.Error(), "connection refused") {
-		t.Fatalf("error does not mention the cause: %v", err)
-	}
-	if attempts != 3 {
-		t.Fatalf("attempts = %d, want %d", attempts, 3)
-	}
-	if sleeps != 2 {
-		t.Fatalf("sleeps = %d, want %d", sleeps, 2)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		_, err := requestWithRetry(context.Background(), client, http.MethodGet, "https://vault.example.test/secret", nil, nil)
+		testutil.CheckError(t, err, "connection refused")
+		if elapsed := time.Since(start); attempts != 3 || elapsed != 2*retryDelay {
+			t.Fatalf("attempts = %d, elapsed = %s, want 3 and %s", attempts, elapsed, 2*retryDelay)
+		}
+	})
 }
 
 func TestNewVaultClientPreservesProxySupport(t *testing.T) {
 	tlsConfig := &tls.Config{ServerName: "vault.example.test"}
-	transport := newVaultClient(tlsConfig).http.Transport.(*http.Transport)
+	transport := newVaultClient(tlsConfig).Transport.(*http.Transport)
 	if transport.Proxy == nil {
 		t.Fatal("Vault transport does not use proxy environment variables")
 	}
 	if transport.TLSClientConfig != tlsConfig {
 		t.Fatal("Vault TLS configuration was not applied")
 	}
-}
-
-// testVaultClient uses the production retry policy with the given wait
-// function, so that tests observe the pauses instead of sleeping.
-func testVaultClient(httpClient *http.Client, wait func(context.Context, time.Duration) error) vaultClient {
-	if wait == nil {
-		wait = func(context.Context, time.Duration) error { return nil }
-	}
-
-	return vaultClient{http: httpClient, wait: wait}
 }

@@ -38,10 +38,11 @@ func Prepare(env bootstrap.Environment, defaultHostname string) error {
 	if err := config.MergeParameterValues(filepath.Join(configDir, "zabbix_proxy_modules.conf"), "LoadModule", env["ZBX_LOADMODULE"]); err != nil {
 		return err
 	}
-	if err := storageinit.ConfigureTelemetry(env); err != nil {
+	telemetry, err := storageinit.ConfigureTelemetry(env)
+	if err != nil {
 		return err
 	}
-	if err := config.UpdateIndexedParameter(env, filepath.Join(configDir, "zabbix_proxy_telemetry.conf"), "TelemetryProvider", "ZBX_TELEMETRYPROVIDER"); err != nil {
+	if err := config.WriteIndexedParameter(filepath.Join(configDir, "zabbix_proxy_telemetry.conf"), "TelemetryProvider", telemetry); err != nil {
 		return err
 	}
 

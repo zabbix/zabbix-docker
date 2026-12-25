@@ -344,7 +344,8 @@ func (managed *managedSecrets) writeSecret(relative string, data []byte) error {
 	if err := root.Chmod(dir, 0o700); err != nil {
 		return writableSecretDirError(filepath.Join(internalSecretsRoot, dir), err)
 	}
-	temporaryName, temporary, err := createManagedTemp(root, dir)
+	temporaryName := filepath.Join(dir, ".secret-"+rand.Text())
+	temporary, err := root.OpenFile(temporaryName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return writableSecretDirError(filepath.Join(internalSecretsRoot, dir), err)
 	}
@@ -361,22 +362,6 @@ func (managed *managedSecrets) writeSecret(relative string, data []byte) error {
 		return err
 	}
 	return root.Rename(temporaryName, relative)
-}
-
-func createManagedTemp(root *os.Root, directory string) (string, *os.File, error) {
-	for range 10 {
-		var token [8]byte
-		if _, err := rand.Read(token[:]); err != nil {
-			return "", nil, err
-		}
-		name := filepath.Join(directory, fmt.Sprintf(".secret-%x", token))
-		file, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-		if errors.Is(err, os.ErrExist) {
-			continue
-		}
-		return name, file, err
-	}
-	return "", nil, errors.New("cannot allocate a unique temporary secret file")
 }
 
 type managedSecrets struct {

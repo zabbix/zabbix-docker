@@ -17,8 +17,8 @@ const valueTypeOption = "types"
 type providerDefinition struct {
 	valueTypes  bool
 	files       []string
-	web         []string
-	webDefaults map[string]any // Values required by PHP when the JSON option is omitted.
+	web         []string       // Frontend fields copied only when present.
+	webDefaults map[string]any // Frontend fields required even when omitted.
 	secrets     bool
 }
 
@@ -38,8 +38,9 @@ var managedLocations = []string{"ssl_ca_file", "ssl_ca_location", "ssl_cert_loca
 
 // ConfigureNative converts JSON providers and removes their credential and _SCHEMA variables.
 func (c *Configuration) ConfigureNative() error {
-	values := make(map[string]string, len(c.names))
-	for _, name := range c.names {
+	values := make(map[string]string, len(c.Variables))
+	for _, variable := range c.Variables {
+		name := variable.Name
 		if !looksLikeJSONObject(c.env[name]) {
 			if hasSecrets(c.env, name) {
 				return fmt.Errorf("%s credentials require a JSON provider", name)
@@ -61,26 +62,26 @@ func (c *Configuration) ConfigureNative() error {
 		c.env[name] = value
 		deleteSecrets(c.env, name)
 	}
-	for _, name := range c.names {
-		delete(c.env, name+schemaSuffix)
+	for _, variable := range c.Variables {
+		delete(c.env, variable.Name+schemaSuffix)
 	}
 	return nil
 }
 
 // WebProviders builds frontend configuration and removes its input variables.
 func WebProviders(env bootstrap.Environment, param *Parameter) ([]map[string]any, error) {
-	names, err := param.IndexedNames(env)
+	variables, err := param.IndexedVariables(env)
 	if err != nil {
 		return nil, err
 	}
-	plural, err := param.pluralProviders(env, len(names))
+	plural, err := param.pluralProviders(env, len(variables))
 	if err != nil {
 		return nil, err
 	}
 
-	providers := make([]map[string]any, 0, len(names)+len(plural))
-	for _, name := range names {
-		config, err := param.decode(env, name)
+	providers := make([]map[string]any, 0, len(variables)+len(plural))
+	for _, variable := range variables {
+		config, err := param.decode(env, variable.Name)
 		if err != nil {
 			return nil, err
 		}
@@ -98,26 +99,14 @@ func WebProviders(env bootstrap.Environment, param *Parameter) ([]map[string]any
 		}
 	}
 
-	for _, name := range names {
+	for _, variable := range variables {
+		name := variable.Name
 		delete(env, name)
 		deleteSecrets(env, name)
 		delete(env, name+schemaSuffix)
 	}
 	deleteSecrets(env, param.Plural)
 	return providers, nil
-}
-
-// IndexedNames checks provider indices and the limit for this family.
-func (p *Parameter) IndexedNames(env bootstrap.Environment) ([]string, error) {
-	names, err := indexedNames(env, p.Prefix)
-	if err != nil {
-		return nil, err
-	}
-	if p.maxProviders != 0 && len(names) > p.maxProviders {
-		return nil, fmt.Errorf("%s is not supported; use %s", bootstrap.IndexedName(p.Prefix, p.maxProviders),
-			bootstrap.IndexedName(p.Prefix, 0))
-	}
-	return names, nil
 }
 
 func (p *Parameter) pluralProviders(env bootstrap.Environment, indexed int) ([]map[string]any, error) {
@@ -235,7 +224,11 @@ func (p *Parameter) renderNative(providerName string, current providerDefinition
 
 func webFields(current providerDefinition, fields map[string]any) map[string]any {
 	result := make(map[string]any, len(current.web)+len(current.webDefaults))
-	for key, value := range current.webDefaults {
+	for key, fallback := range current.webDefaults {
+		value, exists := fields[key]
+		if !exists {
+			value = fallback
+		}
 		result[key] = value
 	}
 	for _, key := range current.web {

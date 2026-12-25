@@ -75,12 +75,8 @@ func openDBSession(ctx context.Context, config *mysql.Config) (dbSession, error)
 
 func openSQLDBSession(ctx context.Context, connector driver.Connector) (*sqlDBSession, error) {
 	db := sql.OpenDB(connector)
-	db.SetMaxOpenConns(1)
-	db.SetMaxIdleConns(1)
-	db.SetConnMaxLifetime(3 * time.Minute)
 
-	// SQL scripts may contain START TRANSACTION and session settings. Keep their physical connection reserved until the session is closed:
-	// even a one-connection pool can otherwise replace it between statements.
+	// Keep SQL scripts on the same connection to preserve transactions and session settings.
 	conn, err := db.Conn(ctx)
 	if err != nil {
 		_ = db.Close()

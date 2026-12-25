@@ -33,7 +33,7 @@ func prepareService(env bootstrap.Environment) error {
 		return err
 	}
 
-	if err := configurePerformanceCounters(env, configDir); err != nil {
+	if err := config.ConfigurePerformanceCounters(env, configDir, "zabbix_agent2_perf_counters.conf"); err != nil {
 		return err
 	}
 

@@ -12,25 +12,19 @@ type RetryOptions struct {
 	Interval time.Duration
 	// OnRetry runs before each retry, not after the final failure.
 	OnRetry func(error)
-	Wait    func(context.Context, time.Duration) error
 }
 
 // Retry calls attempt until it succeeds, pausing Interval between calls. It
 // stops early when the context ends or when a failure is marked with Stop, and
 // returns the last failure once the attempts run out.
 func Retry(ctx context.Context, options RetryOptions, attempt func() error) error {
-	wait := options.Wait
-	if wait == nil {
-		wait = Wait
-	}
-
 	var lastErr error
 	for call := 0; options.Attempts == 0 || call < options.Attempts; call++ {
 		if call > 0 {
 			if options.OnRetry != nil {
 				options.OnRetry(lastErr)
 			}
-			if err := wait(ctx, options.Interval); err != nil {
+			if err := Wait(ctx, options.Interval); err != nil {
 				return err
 			}
 		}

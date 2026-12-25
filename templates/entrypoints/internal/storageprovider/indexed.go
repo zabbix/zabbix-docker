@@ -9,9 +9,9 @@ import (
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
 )
 
-// indexedNames returns consecutive provider names and checks that credentials
-// are attached to a provider.
-func indexedNames(env bootstrap.Environment, prefix string) ([]string, error) {
+// IndexedVariables checks provider indices, the family limit and credential ownership.
+func (p *Parameter) IndexedVariables(env bootstrap.Environment) ([]bootstrap.IndexedVariable, error) {
+	prefix := p.Prefix
 	providerEnv := make(bootstrap.Environment)
 	for name, value := range env {
 		if name != prefix && !strings.HasPrefix(name, prefix+"_") {
@@ -35,11 +35,11 @@ func indexedNames(env bootstrap.Environment, prefix string) ([]string, error) {
 		return nil, err
 	}
 
-	names := make([]string, len(variables))
-	for index, variable := range variables {
-		names[index] = variable.Name
+	if p.maxProviders != 0 && len(variables) > p.maxProviders {
+		return nil, fmt.Errorf("%s is not supported; use %s", bootstrap.IndexedName(prefix, p.maxProviders),
+			bootstrap.IndexedName(prefix, 0))
 	}
-	return names, nil
+	return variables, nil
 }
 
 // Match the longest suffix first: _PASSWORD also matches _SSL_KEY_PASSWORD.

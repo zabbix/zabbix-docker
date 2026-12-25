@@ -2,6 +2,8 @@
 package config
 
 import (
+	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
@@ -40,6 +42,19 @@ func ConfigureServers(env bootstrap.Environment) {
 
 	delete(env, "ZBX_SERVER_HOST")
 	delete(env, "ZBX_SERVER_PORT")
+}
+
+// ConfigurePerformanceCounters sets Windows performance counters for both agents.
+func ConfigurePerformanceCounters(env bootstrap.Environment, configDir, fileName string) error {
+	if runtime.GOOS != "windows" {
+		return nil
+	}
+
+	path := filepath.Join(configDir, fileName)
+	if err := UpdateIndexedParameter(env, path, "PerfCounter", "ZBX_PERFCOUNTER"); err != nil {
+		return err
+	}
+	return UpdateIndexedParameter(env, path, "PerfCounterEn", "ZBX_PERFCOUNTEREN")
 }
 
 // ClearPrivateEnv drops internal ZABBIX_* variables before the

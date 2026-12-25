@@ -15,7 +15,7 @@ const (
 	dbName                = "zabbix"
 )
 
-func prepareDB(env bootstrap.Environment, db *postgresql.DB) error {
+func prepareDB(db *postgresql.DB) error {
 	bootstrap.LogInfo("** Preparing database")
 
 	if err := db.Configure(dbName); err != nil {
@@ -28,7 +28,7 @@ func prepareDB(env bootstrap.Environment, db *postgresql.DB) error {
 func prepareService(env bootstrap.Environment, db *postgresql.DB) error {
 	bootstrap.LogInfo("** Preparing Zabbix server")
 
-	if err := prepareDB(env, db); err != nil {
+	if err := prepareDB(db); err != nil {
 		return err
 	}
 
@@ -41,7 +41,7 @@ func main() {
 	entry := bootstrap.DBService(serverBinary,
 		func(env bootstrap.Environment) error { return prepareService(env, postgresql.NewForBackend(env)) },
 		secrets.WithDBInit(secrets.ServerPgSQL,
-			func(env bootstrap.Environment) error { return prepareDB(env, postgresql.NewForBackend(env)) }),
+			func(env bootstrap.Environment) error { return prepareDB(postgresql.NewForBackend(env)) }),
 	)
 	entry = bootstrap.StorageInitEntrypoint(entry,
 		secrets.WithHistoryInit(secrets.ServerPgSQL, storageinit.PrepareHistory),

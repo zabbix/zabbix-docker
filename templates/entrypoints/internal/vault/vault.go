@@ -8,12 +8,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/bootstrap"
+	"github.com/zabbix/zabbix-docker/templates/entrypoints/internal/httpapi"
 )
 
 // Credentials contains a username and password fetched from Vault.
@@ -79,7 +79,7 @@ func fetchHashiCorp(ctx context.Context, env bootstrap.Environment, baseURL, pat
 		return Credentials{}, err
 	}
 
-	data, err := client.request(ctx, http.MethodGet, reqURL, nil, http.Header{
+	data, err := requestWithRetry(ctx, client, http.MethodGet, reqURL, nil, http.Header{
 		"X-Vault-Token": {token},
 	})
 	if err != nil {
@@ -89,7 +89,7 @@ func fetchHashiCorp(ctx context.Context, env bootstrap.Environment, baseURL, pat
 	return decodeHashiCorp(data)
 }
 
-func resolveHashiCorpToken(ctx context.Context, env bootstrap.Environment, baseURL string, client vaultClient) (string, error) {
+func resolveHashiCorpToken(ctx context.Context, env bootstrap.Environment, baseURL string, client *http.Client) (string, error) {
 	if token := env["VAULT_TOKEN"]; token != "" {
 		return token, nil
 	}
@@ -103,13 +103,13 @@ func resolveHashiCorpToken(ctx context.Context, env bootstrap.Environment, baseU
 	return loginHashiCorpAppRole(ctx, client, baseURL, roleID, secretID)
 }
 
-func loginHashiCorpAppRole(ctx context.Context, client vaultClient, baseURL, roleID, secretID string) (string, error) {
-	payload, _ := json.Marshal(struct {
-		RoleID   string `json:"role_id"`
-		SecretID string `json:"secret_id"`
-	}{RoleID: roleID, SecretID: secretID})
+func loginHashiCorpAppRole(ctx context.Context, client *http.Client, baseURL, roleID, secretID string) (string, error) {
+	payload, _ := json.Marshal(map[string]string{
+		"role_id":   roleID,
+		"secret_id": secretID,
+	})
 
-	data, err := client.request(ctx, http.MethodPost, baseURL+"/v1/auth/approle/login", payload, http.Header{
+	data, err := requestWithRetry(ctx, client, http.MethodPost, baseURL+"/v1/auth/approle/login", payload, http.Header{
 		"Content-Type": {"application/json"},
 	})
 	if err != nil {
@@ -220,7 +220,7 @@ func fetchCyberArk(ctx context.Context, env bootstrap.Environment, baseURL, path
 	}
 	client := newVaultClient(tlsConfig)
 
-	data, err := client.request(ctx, http.MethodGet, reqURL, nil, http.Header{
+	data, err := requestWithRetry(ctx, client, http.MethodGet, reqURL, nil, http.Header{
 		"Content-Type": {"application/json"},
 	})
 	if err != nil {
@@ -270,32 +270,19 @@ func newCredentials(provider, username string, password *string) (Credentials, e
 const (
 	maxAttempts = 3
 	retryDelay  = 5 * time.Second
-	maxRespSize = 1 << 20
 )
 
-// vaultClient performs Vault requests, repeating them while Vault is starting
-// up or temporarily unavailable.
-type vaultClient struct {
-	http *http.Client
-	wait func(context.Context, time.Duration) error
-}
-
-// newVaultClient returns a client with the standard timeout, retry policy and
-// the given TLS configuration.
-func newVaultClient(tlsConfig *tls.Config) vaultClient {
+func newVaultClient(tlsConfig *tls.Config) *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.TLSClientConfig = tlsConfig
-	return vaultClient{
-		http: &http.Client{Timeout: 10 * time.Second, Transport: transport},
-	}
+	return &http.Client{Timeout: 10 * time.Second, Transport: transport}
 }
 
-func (c vaultClient) request(ctx context.Context, method, reqURL string, body []byte, headers http.Header) ([]byte, error) {
+func requestWithRetry(ctx context.Context, client *http.Client, method, reqURL string, body []byte, headers http.Header) ([]byte, error) {
 	var data []byte
 	err := bootstrap.Retry(ctx, bootstrap.RetryOptions{
 		Attempts: maxAttempts,
 		Interval: retryDelay,
-		Wait:     c.wait,
 		OnRetry: func(error) {
 			bootstrap.LogInfo("**** Vault is not available. Waiting %s... ****", retryDelay)
 		},
@@ -306,12 +293,12 @@ func (c vaultClient) request(ctx context.Context, method, reqURL string, body []
 		}
 
 		req.Header = headers.Clone()
-		resp, err := c.http.Do(req)
+		resp, err := client.Do(req)
 		if err != nil {
 			return err
 		}
 
-		responseBody, readErr := readVaultResponse(resp.Body)
+		responseBody, readErr := httpapi.ReadBody(resp.Body)
 		_ = resp.Body.Close()
 
 		if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
@@ -322,8 +309,11 @@ func (c vaultClient) request(ctx context.Context, method, reqURL string, body []
 
 			return statusErr
 		}
+		if errors.Is(readErr, httpapi.ErrResponseTooLarge) {
+			return bootstrap.Stop(fmt.Errorf("vault %w", readErr))
+		}
 		if readErr != nil {
-			return readErr
+			return fmt.Errorf("read Vault response: %w", readErr)
 		}
 		data = responseBody
 
@@ -352,18 +342,6 @@ func vaultStatusError(status string, body []byte) error {
 		return fmt.Errorf("%w: %s", err, details.ErrorCode)
 	}
 	return err
-}
-
-func readVaultResponse(body io.Reader) ([]byte, error) {
-	data, err := io.ReadAll(io.LimitReader(body, maxRespSize+1))
-	if err != nil {
-		return nil, fmt.Errorf("read Vault response: %w", err)
-	}
-	if len(data) > maxRespSize {
-		return nil, fmt.Errorf("vault response exceeds %d bytes", maxRespSize)
-	}
-
-	return data, nil
 }
 
 func retryableVaultStatus(status int) bool {

@@ -31,10 +31,10 @@ func TestProviderCredentials(t *testing.T) {
 		env[spec.name+"_SCHEMA"] = `{"create":false}`
 	}
 	logs := testutil.CaptureStdout(t, func() {
-		if err := ConfigureHistory(env); err != nil {
+		if _, err := ConfigureHistory(env); err != nil {
 			t.Fatal(err)
 		}
-		if err := ConfigureTelemetry(env); err != nil {
+		if _, err := ConfigureTelemetry(env); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -152,7 +152,7 @@ func TestSchemaVaultCredentials(t *testing.T) {
 		"ZBX_TELEMETRYPROVIDER_0": fmt.Sprintf(`{"provider":"clickhouse","url":%q,"db":"telemetry","vault_path":"secret/telemetry"}`, clickhouse.URL),
 	}
 	env["ZBX_TELEMETRYPROVIDER_0_SCHEMA"] = `{"create":false}`
-	if err := ConfigureTelemetry(env); err != nil {
+	if _, err := ConfigureTelemetry(env); err != nil {
 		t.Fatal(err)
 	}
 	if vaultCalls != 1 || chCalls == 0 {
@@ -165,7 +165,7 @@ func TestSchemaVaultCredentials(t *testing.T) {
 	env["ZBX_HISTORYPROVIDER_0"] = fmt.Sprintf(`{"provider":"clickhouse","url":%q,"db":"history","types":["uint"],"username":"vault-user","password":"vault-secret"}`, clickhouse.URL)
 	env["ZBX_HISTORYPROVIDER_0_SCHEMA"] = `{"create":false}`
 	chCalls = 0
-	if err := ConfigureHistory(env); err != nil {
+	if _, err := ConfigureHistory(env); err != nil {
 		t.Fatal(err)
 	}
 	if vaultCalls != 1 || chCalls == 0 {
@@ -203,7 +203,7 @@ func TestMixedProviderFormats(t *testing.T) {
 		"ZBX_HISTORYPROVIDER_1":          `{"provider":"clickhouse","url":"http://unused:8123","db":"data","types":["log"]}`,
 		"ZBX_HISTORYPROVIDER_1_PASSWORD": "secret",
 	}
-	if err := ConfigureHistory(env); err != nil {
+	if _, err := ConfigureHistory(env); err != nil {
 		t.Fatal(err)
 	}
 	if env["ZBX_HISTORYPROVIDER_0"] != native {
@@ -270,7 +270,7 @@ func TestValidateAllProvidersBeforeRequests(t *testing.T) {
 			for name, value := range test.env {
 				env[name] = value
 			}
-			if err := ConfigureHistory(env); err == nil || !strings.Contains(err.Error(), "ZBX_HISTORYPROVIDER_1") {
+			if _, err := ConfigureHistory(env); err == nil || !strings.Contains(err.Error(), "ZBX_HISTORYPROVIDER_1") {
 				t.Fatalf("expected second provider error, got %v", err)
 			}
 			if calls != 0 {

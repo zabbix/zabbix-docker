@@ -108,22 +108,15 @@ const (
 
 // DBService adds database initialization to Service.
 func DBService(binary string, prepare, initDB func(Environment) error) Entrypoint {
+	service := Service(binary, prepare)
 	return func(env Environment, args []string) error {
-		command := resolveCommand(args, binary)
-
-		switch command[0] {
-		case binary:
-			if err := prepare(env); err != nil {
-				return err
-			}
-		case InitDBCommand:
-			if len(command) != 1 {
-				return fmt.Errorf("%s takes no arguments", command[0])
-			}
-			return initDB(env)
+		if len(args) == 0 || args[0] != InitDBCommand {
+			return service(env, args)
 		}
-
-		return Execute(command, env)
+		if len(args) != 1 {
+			return fmt.Errorf("%s takes no arguments", args[0])
+		}
+		return initDB(env)
 	}
 }
 
