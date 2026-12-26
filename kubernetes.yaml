@@ -222,6 +222,8 @@ spec:
           ports:
           - containerPort: 8080
             name: web-http
+          - containerPort: 8081
+            name: web-health
           - containerPort: 8443
             name: web-https
           resources:
@@ -233,8 +235,8 @@ spec:
             memory: 400Mi
           livenessProbe:
             httpGet:
-              path: /
-              port: web-http
+              path: /ping
+              port: web-health
               scheme: HTTP
             initialDelaySeconds: 15
             timeoutSeconds: 2
