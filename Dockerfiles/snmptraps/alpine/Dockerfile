@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.6
 ARG OS_BASE_IMAGE=alpine:3.25
-ARG ENTRYPOINT_BUILD_IMAGE=golang:1.27.3-alpine
+ARG ENTRYPOINT_BUILD_IMAGE=golang:1.27.5-alpine
 
 FROM ${ENTRYPOINT_BUILD_IMAGE} AS entrypoint-builder
 
