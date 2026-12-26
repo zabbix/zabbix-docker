@@ -187,7 +187,7 @@ help:
 	@echo "Compose:"
 	@echo "  make up                          # auto-detect Docker/Podman, then pull+up using REMOTE_* images"
 	@echo "  make up-local                    # build (minimal) then up using LOCAL_* images"
-	@echo "  make l-pull                      # pull images using LOCAL_* names and tags"
+	@echo "  make pull                        # pull images using REMOTE_* names and tags"
 	@echo ""
 	@echo "Common overrides:"
 	@echo "  make up CONTAINER=podman           # use Podman instead of Docker"
@@ -321,7 +321,7 @@ up-local:
 
 # ---- Compose command sets ----
 COMPOSE_CMDS := pull down ps logs config restart start stop
-LOCAL_COMPOSE_CMDS := $(addprefix l-,$(COMPOSE_CMDS))
+LOCAL_COMPOSE_CMDS := $(addprefix l-,$(filter-out pull,$(COMPOSE_CMDS)))
 
 define compose_remote
     @$(call compose_env,$(REMOTE_ZBX_TAG),$(REMOTE_IMAGE_PREFIX)) $(1)

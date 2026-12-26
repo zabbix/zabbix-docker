@@ -35,7 +35,7 @@ variable "OS_BASE_IMAGE" {
 
 variable "ENTRYPOINT_BUILD_IMAGE" {
   type        = string
-  default     = "golang:1.27.3-alpine"
+  default     = "golang:1.27.5-alpine"
   description = "Go image used to build the Zabbix SNMP traps entrypoint"
 }
 
@@ -164,7 +164,7 @@ group "default" {
 target "_common" {
   args = {
     OS_BASE_IMAGE         = notequal(OS_BASE_IMAGE, "") ? OS_BASE_IMAGE : null
-    ZBX_VERSION           = ZBX_VERSION
+    ZBX_VERSION           = notequal(ZBX_VERSION, "8.0") ? ZBX_VERSION : null
     BUILDKIT_INLINE_CACHE = "1"
   }
 
@@ -243,7 +243,7 @@ target "_bridge_adapter_common" {
 
   args = {
     BUILDKIT_INLINE_CACHE = "1"
-    ZBX_VERSION          = ZBX_VERSION
+    ZBX_VERSION          = notequal(ZBX_VERSION, "8.0") ? ZBX_VERSION : null
   }
 
   platforms = notequal(PLATFORMS, "") ? split(",", replace(PLATFORMS, " ", "")) : null
