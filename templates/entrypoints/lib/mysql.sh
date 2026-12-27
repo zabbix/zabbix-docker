@@ -142,8 +142,13 @@ check_db_connect() {
 
         info "***** Connecting to vault... ******"
         resolve_vault_db_credentials
-        DB_SERVER_ROOT_USER="${DB_SERVER_ZBX_USER}"
-        DB_SERVER_ROOT_PASS="${DB_SERVER_ZBX_PASS}"
+
+        if [ "${USE_DB_ROOT_USER}" = "true" ]; then
+            CREATE_ZBX_DB_USER=true
+        else
+            DB_SERVER_ROOT_USER="${DB_SERVER_ZBX_USER}"
+            DB_SERVER_ROOT_PASS="${DB_SERVER_ZBX_PASS}"
+        fi
     fi
 
     set_mysql_tls_args
