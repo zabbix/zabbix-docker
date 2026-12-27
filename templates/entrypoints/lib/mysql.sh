@@ -84,12 +84,14 @@ check_db_variables() {
     file_env MYSQL_ROOT_USER
     file_env MYSQL_ROOT_PASSWORD
 
-    if [ -z "${MYSQL_USER:-}" ] && [ "${MYSQL_RANDOM_ROOT_PASSWORD:-}" = "true" ]; then
-        error "**** Impossible to use MySQL server because of unknown Zabbix user and random 'root' password"
-    fi
+    if [ -z "${MYSQL_USER:-}" ] && [ -z "${ZBX_VAULTDBPATH:-}" ]; then
+        if [ "${MYSQL_RANDOM_ROOT_PASSWORD:-}" = "true" ]; then
+            error "**** Impossible to use MySQL server because of unknown Zabbix user and random 'root' password"
+        fi
 
-    if [ -z "${MYSQL_USER:-}" ] && [ -z "${MYSQL_ROOT_PASSWORD:-}" ] && [ "${MYSQL_ALLOW_EMPTY_PASSWORD:-}" != "true" ] && [ -z "${ZBX_VAULTDBPATH:-}" ]; then
-        error "*** Impossible to use MySQL server because 'root' password is not defined, external vault is not configured and empty password is not allowed"
+        if [ -z "${MYSQL_ROOT_PASSWORD:-}" ] && [ "${MYSQL_ALLOW_EMPTY_PASSWORD:-}" != "true" ]; then
+            error "*** Impossible to use MySQL server because 'root' password is not defined, external vault is not configured and empty password is not allowed"
+        fi
     fi
 
     if [ "${MYSQL_ALLOW_EMPTY_PASSWORD:-}" = "true" ] || [ -n "${MYSQL_ROOT_PASSWORD:-}" ]; then
@@ -142,8 +144,13 @@ check_db_connect() {
 
         info "***** Connecting to vault... ******"
         resolve_vault_db_credentials
-        DB_SERVER_ROOT_USER="${DB_SERVER_ZBX_USER}"
-        DB_SERVER_ROOT_PASS="${DB_SERVER_ZBX_PASS}"
+
+        if [ "${USE_DB_ROOT_USER}" = "true" ]; then
+            CREATE_ZBX_DB_USER=true
+        else
+            DB_SERVER_ROOT_USER="${DB_SERVER_ZBX_USER}"
+            DB_SERVER_ROOT_PASS="${DB_SERVER_ZBX_PASS}"
+        fi
     fi
 
     set_mysql_tls_args
