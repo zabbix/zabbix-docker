@@ -20,15 +20,13 @@ These are the only official Zabbix build base Docker images. They are based on A
     Zabbix build base 6.0.* (tags: alpine-6.0.*, ubuntu-6.0.*, ol-6.0.*)
     Zabbix build base 7.0 (tags: alpine-7.0-latest, ubuntu-7.0-latest, ol-7.0-latest)
     Zabbix build base 7.0.* (tags: alpine-7.0.*, ubuntu-7.0.*, ol-7.0.*, ltsc2019-7.0.*, ltsc2022-7.0.*)
-    Zabbix build base 7.2 (tags: alpine-7.2-latest, ubuntu-7.2-latest, ol-7.2-latest)
-    Zabbix build base 7.2.* (tags: alpine-7.2.*, ubuntu-7.2.*, ol-7.2.*, ltsc2019-7.2.*, ltsc2022-7.2.*)
     Zabbix build base 7.4 (tags: alpine-7.4-latest, ubuntu-7.4-latest, ol-7.4-latest)
     Zabbix build base 7.4.* (tags: alpine-7.4.*, ubuntu-7.4.*, ol-7.4.*, ltsc2019-7.4.*, ltsc2022-7.4.*)
     Zabbix build base 8.0 (tags: alpine-8.0-latest, ubuntu-8.0-latest, ol-8.0-latest, alpine-latest, ubuntu-latest, ol-latest, latest)
     Zabbix build base 8.0.* (tags: alpine-8.0.*, ubuntu-8.0.*, ol-8.0.*, ltsc2022-8.0.*)
     Zabbix build base 8.2 (tags: alpine-trunk, ubuntu-trunk, ol-trunk, ltsc2022-trunk)
 
-Images are updated when new releases are published. The image with ``latest`` tag is based on Alpine Linux.
+The image with ``latest`` tag is based on Alpine Linux.
 
 Windows agent and agent 2 build environments are published in the same repository with component-specific Microsoft Windows Server tags. The available versions are:
 
