@@ -97,7 +97,7 @@ podman run \
 <li><code>5</code> - extended debugging (produces even more information)</li>
 </ul>
 <h4><code>ZBX_TIMEOUT</code></h4>
-<p>The variable is used to specify timeout for processing checks. By default, value is <code>4</code>.</p>
+<p>The variable is used to specify timeout for processing checks. By default, value is <code>3</code>.</p>
 <h4>Other variables</h4>
 <p>Additionally the image allows to specify many other environment variables listed below:</p>
 <pre><code>ZBX_ALLOWUNSUPPORTEDDBVERSIONS=0 # Available since 6.0.0
@@ -122,7 +122,7 @@ ZBX_WEBSERVICEURL=http://zabbix-web-service:10053/report # Available since 5.4.0
 ZBX_SERVICEMANAGERSYNCFREQUENCY=60 # Available since 6.0.0
 ZBX_HISTORYSTORAGEURL= # Available since 3.4.0
 ZBX_HISTORYSTORAGETYPES=uint,dbl,str,log,text # Available since 3.4.0
-ZBX_ENABLEGLOBALSCRIPTS=0 # Available since 7.0.0
+ZBX_ENABLEGLOBALSCRIPTS=1 # Available since 7.0.0
 ZBX_ALLOWSOFTWAREUPDATECHECK=1 # Available since 7.0.0
 ZBX_MAXCONCURRENTCHECKSPERPOLLER=1000 # Available since 7.0.0
 ZBX_STARTAGENTPOLLERS=1 # Available since 7.0.0
@@ -177,7 +177,7 @@ ZBX_TRAPPERTIMEOUT=300
 ZBX_UNREACHABLEPERIOD=45
 ZBX_UNAVAILABLEDELAY=60
 ZBX_UNREACHABLEDELAY=15
-ZBX_LOGSLOWQUERIES=3000
+ZBX_LOGSLOWQUERIES=0
 ZBX_STARTPROXYPOLLERS=1
 ZBX_PROXYCONFIGFREQUENCY=10
 ZBX_PROXYDATAFREQUENCY=1
