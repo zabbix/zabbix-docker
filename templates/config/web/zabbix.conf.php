@@ -50,7 +50,7 @@ $DB['PORT']     = env_int('DB_SERVER_PORT');
 $DB['DATABASE'] = env_string('DB_SERVER_DBNAME');
 $DB['SCHEMA']   = env_string('DB_SERVER_SCHEMA');
 
-if (!getenv('VAULT_TOKEN') || !getenv('ZBX_VAULTURL')) {
+if (!getenv('ZBX_VAULTDBPATH')) {
     $DB['USER']     = env_string('DB_SERVER_USER');
     $DB['PASSWORD'] = env_string('DB_SERVER_PASS');
 }
@@ -80,7 +80,8 @@ $DB['VAULT_DB_PATH'] = env_string('ZBX_VAULTDBPATH');
 $DB['VAULT_TOKEN']   = env_string('VAULT_TOKEN');
 
 $DB['VAULT_CERT_FILE'] = resolve_file('/etc/zabbix/web/certs/vault.crt', 'ZBX_VAULTCERTFILE');
-$DB['VAULT_KEY_FILE'] = resolve_file('/etc/zabbix/web/certs/vault.key', 'ZBX_VAULTKEYFILE');
+// CVaultCyberArk checks both paths even when the certificate and key share one PEM file.
+$DB['VAULT_KEY_FILE'] = resolve_file('/etc/zabbix/web/certs/vault.key', 'ZBX_VAULTKEYFILE') ?: $DB['VAULT_CERT_FILE'];
 
 $DB['VAULT_CACHE']    = env_bool('ZBX_VAULTCACHE');
 
