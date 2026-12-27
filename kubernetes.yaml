@@ -210,7 +210,7 @@ spec:
       containers:
         - name: zabbix-web
           image: zabbix/zabbix-web-nginx-mysql:alpine-7.4-latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
           - containerPort: 8080
             name: web-http
@@ -484,7 +484,7 @@ spec:
       initContainers:
         - name: zabbix-server-db-init
           image: zabbix/zabbix-server-mysql:alpine-7.4-latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           args:
           - init_db_only
           resources:
@@ -526,7 +526,7 @@ spec:
       containers:
         - name: zabbix-server
           image: zabbix/zabbix-server-mysql:alpine-7.4-latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
           - containerPort: 10051
             protocol: TCP
@@ -607,7 +607,7 @@ spec:
             privileged: false
         - name: zabbix-snmptraps
           image: zabbix/zabbix-snmptraps:alpine-7.4-latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
           - containerPort: 1162
             protocol: UDP
@@ -655,7 +655,7 @@ spec:
       containers:
         - name: zabbix-proxy-sqlite3
           image: zabbix/zabbix-proxy-sqlite3:alpine-7.4-latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
           - containerPort: 10051
             protocol: TCP
@@ -704,7 +704,6 @@ spec:
             value: "5"
           - name: ZBX_TIMEOUT
             value: "4"
-          - name: ZBX_LOGSLOWQUERIES
           - name: DEBUG_MODE
             value: "false"
           volumeMounts:
@@ -757,7 +756,7 @@ spec:
       initContainers:
         - name: zabbix-proxy-mysql-db-init
           image: zabbix/zabbix-proxy-mysql:alpine-7.4-latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           args:
           - init_db_only
           resources:
@@ -799,7 +798,7 @@ spec:
       containers:
         - name: zabbix-proxy-mysql
           image: zabbix/zabbix-proxy-mysql:alpine-7.4-latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
           - containerPort: 10051
             protocol: TCP
@@ -891,7 +890,7 @@ spec:
       containers:
         - name: zabbix-java-gateway
           image: zabbix/zabbix-java-gateway:alpine-7.4-latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
           - containerPort: 10052
             protocol: TCP
@@ -949,7 +948,7 @@ spec:
       containers:
         - name: zabbix-web-service
           image: zabbix/zabbix-web-service:alpine-7.4-latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           resources:
            limits:
             cpu: 100m
@@ -1042,7 +1041,7 @@ spec:
       containers:
         - name: zabbix-agent
           image: zabbix/zabbix-agent:alpine-7.4-latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           resources:
            limits:
             cpu: 100m
