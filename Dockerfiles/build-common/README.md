@@ -26,7 +26,7 @@ The Linux images are based on Alpine Linux v3.25, Ubuntu 26.04 (resolute), CentO
     Zabbix common build base 8.0.* (tags: alpine-8.0.*, ubuntu-8.0.*, ol-8.0.*)
     Zabbix common build base 8.2 (tags: alpine-trunk, ubuntu-trunk, ol-trunk)
 
-Images are updated when new releases are published. The image with ``latest`` tag is based on Alpine Linux.
+The image with ``latest`` tag is based on Alpine Linux.
 
 Windows agent and agent 2 builders are published in the same repository with component-specific Microsoft Windows Server tags. The available versions are:
 
