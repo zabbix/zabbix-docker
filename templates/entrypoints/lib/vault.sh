@@ -12,6 +12,8 @@ resolve_vault_token() {
 resolve_vault_db_credentials() {
     local wait_timeout=5
     local vaultdata errors
+    local curl_opts=(-s -m 10)
+    local error_filter username_filter password_filter
     local vault_base_url vault_db_path vault_prefix vault_url
 
     if [ -z "${ZBX_VAULTURL:-}" ] || [ -z "${ZBX_VAULTDBPATH:-}" ]; then
@@ -35,22 +37,12 @@ resolve_vault_db_credentials() {
         fi
 
         vault_url="${vault_base_url}/${vault_prefix}/${vault_db_path}"
-        local curl_opts=(-s -m 10 -k)
-
-        info "***** VAULT URL: $vault_url"
-
-        while ! vaultdata="$(curl "${curl_opts[@]}" -H "X-Vault-Token: ${VAULT_TOKEN:-}" "$vault_url")"; do
-            info "**** Vault is not available. Waiting ${wait_timeout} seconds... ****"
-            sleep "$wait_timeout"
-        done
-        errors="$(printf '%s' "$vaultdata" | jq -r '.errors // empty')"
-        if [ -n "${errors}" ]; then
-            error "Error getting secrets from vault: $errors"
-        fi
-        DB_SERVER_ZBX_USER="$(printf '%s' "$vaultdata" | jq -r '.data.data.username')"
-        DB_SERVER_ZBX_PASS="$(printf '%s' "$vaultdata" | jq -r '.data.data.password')"
+        curl_opts+=(-k -H "X-Vault-Token: ${VAULT_TOKEN:-}")
+        error_filter='.errors // [] | join(", ")'
+        username_filter='.data.data.username'
+        password_filter='.data.data.password'
     elif [ "${ZBX_VAULT:-}" = "CyberArk" ]; then
-        local curl_opts=(-s -m 10 -H "Content-type: application/json")
+        curl_opts+=(-H "Content-type: application/json")
         local cert_file="${ZBX_VAULTTLSCERTFILE:-${ZBX_VAULTCERTFILE:-}}"
         local key_file="${ZBX_VAULTTLSKEYFILE:-${ZBX_VAULTKEYFILE:-}}"
 
@@ -74,23 +66,27 @@ resolve_vault_db_credentials() {
             vault_prefix="/${vault_prefix#/}"
         fi
         vault_url="${vault_base_url}${vault_prefix}${vault_db_path}"
-
-        info "***** VAULT URL: $vault_url"
-
-        while ! vaultdata="$(curl "${curl_opts[@]}" "$vault_url")"; do
-            info "**** Vault is not available. Waiting ${wait_timeout} seconds... ****"
-            sleep "$wait_timeout"
-        done
-
-        errors=$(printf '%s' "$vaultdata" | jq -r '.ErrorCode // empty')
-        if [ -n "${errors}" ]; then
-            error "Error getting secrets from vault: $errors"
-        fi
-
-        DB_SERVER_ZBX_USER="$(printf '%s' "$vaultdata" | jq -r '.UserName')"
-        DB_SERVER_ZBX_PASS="$(printf '%s' "$vaultdata" | jq -r '.Content')"
-
+        error_filter='.ErrorCode // empty'
+        username_filter='.UserName'
+        password_filter='.Content'
     else
         error "ZBX_VAULT has wrong value. HashiCorp or CyberArk are supported!"
     fi
+
+    info "***** VAULT URL: $vault_url"
+
+    while ! vaultdata="$(curl "${curl_opts[@]}" "$vault_url")"; do
+        info "**** Vault is not available. Waiting ${wait_timeout} seconds... ****"
+        sleep "$wait_timeout"
+    done
+
+    errors="$(jq -r "$error_filter" <<< "$vaultdata")"
+    if [ -n "$errors" ]; then
+        error "Error getting secrets from vault: $errors"
+    fi
+
+    DB_SERVER_ZBX_USER="$(jq -er "$username_filter | strings | select(length > 0)" <<< "$vaultdata")" ||
+        error "$ZBX_VAULT response has a missing or invalid username"
+    DB_SERVER_ZBX_PASS="$(jq -er "$password_filter | strings" <<< "$vaultdata")" ||
+        error "$ZBX_VAULT response has a missing or invalid password"
 }
