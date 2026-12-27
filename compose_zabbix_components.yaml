@@ -76,13 +76,17 @@ services:
    - /etc/localtime:/etc/localtime:ro
    - ${DATA_DIRECTORY}/var/lib/zabbix/dbscripts:/var/lib/zabbix/dbscripts:ro
    - ${DATA_DIRECTORY}/var/lib/zabbix/enc:/var/lib/zabbix/enc:ro
+   - ${DATA_DIRECTORY}/var/lib/zabbix/ssl/certs:/var/lib/zabbix/ssl/certs:ro
+   - ${DATA_DIRECTORY}/var/lib/zabbix/ssl/keys:/var/lib/zabbix/ssl/keys:ro
 #   - mysql_socket:/var/run/mysqld/
   command: init_db_only
   tmpfs: /tmp
   env_file:
-   - path: ${ENV_VARS_DIRECTORY}/.env_db_mysql
-     required: true
    - path: ${ENV_VARS_DIRECTORY}/.env_srv
+     required: true
+   - path: ${ENV_VARS_DIRECTORY}/.env_srv_override
+     required: false
+   - path: ${ENV_VARS_DIRECTORY}/.env_db_mysql
      required: true
   secrets:
    - MYSQL_USER
@@ -105,6 +109,8 @@ services:
   restart: no
   volumes:
    - ${DATA_DIRECTORY}/var/lib/zabbix/dbscripts:/var/lib/zabbix/dbscripts:ro
+   - ${DATA_DIRECTORY}/var/lib/zabbix/ssl/certs:/var/lib/zabbix/ssl/certs:ro
+   - ${DATA_DIRECTORY}/var/lib/zabbix/ssl/keys:/var/lib/zabbix/ssl/keys:ro
 #   - ${ENV_VARS_DIRECTORY}/.ZBX_DB_CA_FILE:/run/secrets/root-ca.pem:ro
 #   - ${ENV_VARS_DIRECTORY}/.ZBX_DB_CERT_FILE:/run/secrets/client-cert.pem:ro
 #   - ${ENV_VARS_DIRECTORY}/.ZBX_DB_KEY_FILE:/run/secrets/client-key.pem:ro
@@ -112,9 +118,11 @@ services:
   command: init_db_only
   tmpfs: /tmp
   env_file:
-   - path: ${ENV_VARS_DIRECTORY}/.env_db_pgsql
-     required: true
    - path: ${ENV_VARS_DIRECTORY}/.env_srv
+     required: true
+   - path: ${ENV_VARS_DIRECTORY}/.env_srv_override
+     required: false
+   - path: ${ENV_VARS_DIRECTORY}/.env_db_pgsql
      required: true
   secrets:
    - POSTGRES_USER
@@ -256,14 +264,20 @@ services:
   volumes:
    - /etc/localtime:/etc/localtime:ro
    - ${DATA_DIRECTORY}/var/lib/zabbix/enc:/var/lib/zabbix/enc:ro
+   - ${DATA_DIRECTORY}/var/lib/zabbix/ssl/certs:/var/lib/zabbix/ssl/certs:ro
+   - ${DATA_DIRECTORY}/var/lib/zabbix/ssl/keys:/var/lib/zabbix/ssl/keys:ro
 #   - mysql_socket:/var/run/mysqld/
   command: init_db_only
   tmpfs: /tmp
   env_file:
+   - path: ${ENV_VARS_DIRECTORY}/.env_prx
+     required: true
    - path: ${ENV_VARS_DIRECTORY}/.env_db_mysql_proxy
      required: true
    - path: ${ENV_VARS_DIRECTORY}/.env_prx_mysql
      required: true
+   - path: ${ENV_VARS_DIRECTORY}/.env_prx_mysql_override
+     required: false
   secrets:
    - MYSQL_USER
    - MYSQL_PASSWORD
