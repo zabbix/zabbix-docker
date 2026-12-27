@@ -141,6 +141,7 @@ update_config_multiple_var() {
     read -r -a opt_list <<< "$var_value"
 
     for value in "${opt_list[@]}"; do
+        [[ -n "$value" ]] || continue
         update_config_var "$config_path" "$var_name" "$value" true
     done
 }
