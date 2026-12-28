@@ -10,7 +10,7 @@
         {
             "name": "duktape",
             "purl": "pkg:github/svaarala/duktape@v{version}",
-            "cpe": "cpe:2.3:a:duktape:duktape:{version}:*:*:*:*:*:*:*",
+            "cpe": "cpe:2.3:a:duktape_project:duktape:{version}:*:*:*:*:*:*:*",
             "licenses": ["MIT"],
             "file": "src/libs/zbxembed/duktape.h",
             "version_pattern": "DUK_GIT_DESCRIBE\\s+\"v(?<version>[0-9.]+)\""
