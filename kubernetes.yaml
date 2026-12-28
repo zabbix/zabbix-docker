@@ -143,6 +143,20 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
+  name: zabbix-java-gateway-clients
+  labels:
+    app: zabbix
+  namespace: zabbix
+spec:
+  # Java Gateway checks the source IP of each client against the addresses returned by DNS.
+  clusterIP: None
+  selector:
+    app: zabbix
+    java-gateway-client: "true"
+---
+apiVersion: v1
+kind: Service
+metadata:
   name: zabbix-web-service
   labels:
     app: zabbix
@@ -433,6 +447,7 @@ spec:
       labels:
         name: zabbix-server
         app: zabbix
+        java-gateway-client: "true"
     spec:
       volumes:
        - name: zabbix-snmptraps
@@ -608,6 +623,7 @@ spec:
       labels:
         name: zabbix-proxy-sqlite3
         app: zabbix
+        java-gateway-client: "true"
     spec:
       volumes:
         - name: proxy-sqlite-data
@@ -690,6 +706,7 @@ spec:
       labels:
         name: zabbix-proxy-mysql
         app: zabbix
+        java-gateway-client: "true"
     spec:
       volumes:
        - name: mysql-tls-certs
@@ -859,6 +876,8 @@ spec:
             failureThreshold: 3
             periodSeconds: 2
           env:
+          - name: ZBX_SERVER
+            value: "zabbix-java-gateway-clients"
           - name: ZBX_START_POLLERS
             value: "5"
           - name: ZBX_TIMEOUT
