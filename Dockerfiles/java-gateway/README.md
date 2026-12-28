@@ -34,13 +34,11 @@ The image with ``latest`` tag is based on Alpine Linux.
 
 Start a Zabbix Java Gateway container as follows:
 
-    docker run --name some-zabbix-java-gateway -d zabbix/zabbix-java-gateway:tag
+    docker run --name some-zabbix-java-gateway --network zabbix-backend \
+        -e ZBX_SERVER=some-zabbix-server \
+        -d zabbix/zabbix-java-gateway:tag
 
 Where `some-zabbix-java-gateway` is the name you want to assign to your container and `tag` is the tag specifying the version you want. See the list above for relevant tags, or look at the [full list of tags](https://hub.docker.com/r/zabbix/zabbix-java-gateway/tags/).
-
-## Linking the container to Zabbix server or Zabbix proxy
-
-    docker run --name some-zabbix-java-gateway --link some-zabbix-server:zabbix-server -d zabbix/zabbix-java-gateway:tag
 
 ## Container shell access and viewing Zabbix Java Gateway logs
 
