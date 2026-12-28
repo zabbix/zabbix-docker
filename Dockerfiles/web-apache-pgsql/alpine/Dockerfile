@@ -83,7 +83,7 @@ RUN set -eux && \
             php85-sockets \
             php85-xmlreader \
             php85-xmlwriter \
-            postgresql17-client" && \
+            postgresql18-client" && \
     apk add \
             --no-cache \
             --no-logfile \
