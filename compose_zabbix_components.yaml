@@ -46,11 +46,6 @@ services:
     reservations:
       cpus: '0.5'
       memory: 512M
-  env_file:
-   - path: ${ENV_VARS_DIRECTORY}/.env_srv
-     required: true
-   - path: ${ENV_VARS_DIRECTORY}/.env_srv_override
-     required: false
   networks:
    database:
      aliases:
@@ -182,7 +177,7 @@ services:
   tmpfs:
    - /tmp
    - /run/zabbix/secrets_internal
-  env_file:
+  env_file: &server-mysql-env
    - path: ${ENV_VARS_DIRECTORY}/.env_db_mysql
      required: true
    - path: ${ENV_VARS_DIRECTORY}/.env_srv
@@ -229,7 +224,7 @@ services:
   tmpfs:
    - /tmp
    - /run/zabbix/secrets_internal
-  env_file:
+  env_file: &server-pgsql-env
    - path: ${ENV_VARS_DIRECTORY}/.env_db_pgsql
      required: true
    - path: ${ENV_VARS_DIRECTORY}/.env_srv
@@ -252,9 +247,7 @@ services:
    service: server
 #  volumes:
 #   - mysql_socket:/var/run/mysqld/
-  env_file:
-   - path: ${ENV_VARS_DIRECTORY}/.env_db_mysql
-     required: true
+  env_file: *server-mysql-env
   secrets:
    - MYSQL_USER
    - MYSQL_PASSWORD
@@ -277,9 +270,7 @@ services:
 #   - ${ENV_VARS_DIRECTORY}/.ZBX_DBTLSCERTFILE:/run/secrets/client-cert.pem:ro
 #   - ${ENV_VARS_DIRECTORY}/.ZBX_DBTLSKEYFILE:/run/secrets/client-key.pem:ro
 #   - pgsql_socket:/var/run/postgresql
-  env_file:
-   - path: ${ENV_VARS_DIRECTORY}/.env_db_pgsql
-     required: true
+  env_file: *server-pgsql-env
   secrets:
    - POSTGRES_USER
    - POSTGRES_PASSWORD
