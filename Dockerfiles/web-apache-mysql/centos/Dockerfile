@@ -67,6 +67,7 @@ RUN --mount=type=tmpfs,target=/var/lib/dnf/ \
             curl-minimal \
             findutils \
             glibc-locale-source \
+            gzip \
             jq \
             shadow-utils \
             tzdata \
@@ -132,6 +133,7 @@ RUN --mount=type=tmpfs,target=/var/lib/dnf/ \
     chmod -R g=u ${FIX_PERM_LIST} && \
     microdnf -y remove \
             glibc-locale-source \
+            gzip \
             shadow-utils
 
 RUN --mount=from=entrypoints,target=/tmp/entrypoints,ro \
