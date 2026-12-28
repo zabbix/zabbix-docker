@@ -28,5 +28,5 @@ if (getenv('ZBX_DENY_GUI_ACCESS') == 'true') {
     $ZBX_GUI_ACCESS_IP_RANGE = (json_decode($ip_range)) ? json_decode($ip_range, true) : array();
 
     // MSG shown on Warning screen!
-    $_REQUEST['warning_msg'] = getenv('ZBX_GUI_WARNING_MSG');
+    $ZBX_GUI_ACCESS_MESSAGE = getenv('ZBX_GUI_WARNING_MSG');
 }
