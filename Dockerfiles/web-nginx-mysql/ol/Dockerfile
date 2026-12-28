@@ -67,6 +67,7 @@ RUN --mount=type=tmpfs,target=/var/lib/dnf/ \
             glibc-locale-source \
             gzip \
             jq \
+            tzdata \
             nginx \
             php8.4-fpm \
             php8.4-bcmath \

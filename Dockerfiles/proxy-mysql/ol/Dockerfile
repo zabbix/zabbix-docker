@@ -51,6 +51,7 @@ RUN --mount=type=tmpfs,target=/var/lib/dnf/ \
             curl \
             gzip \
             jq \
+            tzdata \
             c-ares \
             file-libs \
             libcurl \

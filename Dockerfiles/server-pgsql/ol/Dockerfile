@@ -51,6 +51,7 @@ RUN --mount=type=tmpfs,target=/var/lib/dnf/ \
             gzip \
             jq \
             hostname \
+            tzdata \
             c-ares \
             file-libs \
             libevent \
