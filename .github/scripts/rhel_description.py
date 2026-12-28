@@ -49,8 +49,9 @@ def main() -> int:
     if not repository_description.strip():
         fail("Description file is empty")
 
-    was_truncated = len(repository_description) > MAX_DESCRIPTION_LEN
-    repository_description = repository_description[:MAX_DESCRIPTION_LEN]
+    if len(repository_description) > MAX_DESCRIPTION_LEN:
+        fail(f"Description exceeds the {MAX_DESCRIPTION_LEN}-character limit "
+             f"({len(repository_description)} characters)")
 
     payload = {
         "container": {
@@ -85,8 +86,6 @@ def main() -> int:
 
     print("::group::Result")
     print(f"Response code: {response.status_code}")
-    if was_truncated:
-        print(f"Warning: repository_description was truncated to {MAX_DESCRIPTION_LEN} characters")
     print(f"Last update date: {response_data.get('last_update_date', '<missing>')}")
     print("::endgroup::")
 

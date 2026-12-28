@@ -13,11 +13,6 @@ repos:
     rev: v6.0.0
     hooks:
       - id: end-of-file-fixer
-        exclude: |
-          (?x)(
-              ^env_vars/\.MYSQL$|
-              ^env_vars/\.POSTGRES$
-          )
 
       - id: trailing-whitespace
         exclude: |
