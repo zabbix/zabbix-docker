@@ -1043,7 +1043,7 @@ spec:
             - name: ZBX_UNSAFEUSERPARAMETERS
               value: "0"
             - name: DEBUG_MODE
-              value: "3"
+              value: "false"
           securityContext:
             privileged: true
             readOnlyRootFilesystem: false
