@@ -38,14 +38,16 @@ resolve_vault_db_credentials() {
         sleep "${wait_timeout}"
     done
 
-    errors="$(printf '%s' "${vaultdata}" | jq -r '.errors // empty')"
+    errors="$(jq -r '.errors // empty' <<< "$vaultdata")"
     if [ -n "${errors}" ]; then
         error "Error getting secrets from vault: ${errors}"
     fi
 
     # Variables are consumed by the database library sourcing this file.
     # shellcheck disable=SC2034
-    DB_SERVER_ZBX_USER="$(printf '%s' "${vaultdata}" | jq -r '.data.data.username')"
+    DB_SERVER_ZBX_USER="$(jq -er '.data.data.username | strings | select(length > 0)' <<< "$vaultdata")" ||
+        error "HashiCorp Vault response has a missing or invalid username"
     # shellcheck disable=SC2034
-    DB_SERVER_ZBX_PASS="$(printf '%s' "${vaultdata}" | jq -r '.data.data.password')"
+    DB_SERVER_ZBX_PASS="$(jq -er '.data.data.password | strings' <<< "$vaultdata")" ||
+        error "HashiCorp Vault response has a missing or invalid password"
 }
