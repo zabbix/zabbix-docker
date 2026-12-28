@@ -67,7 +67,7 @@ RUN set -eux && \
             iputils \
             nmap \
             traceroute \
-            postgresql17-client" && \
+            postgresql18-client" && \
     apk add \
             --no-cache \
             --no-logfile \
