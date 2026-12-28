@@ -40,7 +40,7 @@
             "purl": "pkg:github/kokke/tiny-aes-c",
             "licenses": ["Unlicense"],
             "file": "src/libs/zbxcrypto/aes.c",
-            "version": "0-unversioned"
+            "version": "c3b7532"
         }
     ]
 }
