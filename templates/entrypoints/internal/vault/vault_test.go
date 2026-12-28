@@ -169,6 +169,29 @@ func TestDecodeHashiCorp(t *testing.T) {
 	}
 }
 
+func TestCyberArkWithoutClientCertificate(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"UserName":"zabbix","Content":"secret"}`)
+	}))
+	defer server.Close()
+
+	caDir := t.TempDir()
+	ca := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
+	testutil.WriteFile(t, filepath.Join(caDir, "vault-ca.pem"), string(ca))
+
+	creds, err := Fetch(t.Context(), bootstrap.Environment{
+		"ZBX_VAULT":         "CyberArk",
+		"ZBX_VAULTURL":      server.URL,
+		"ZBX_SSLCALOCATION": caDir,
+	}, "AppID=zabbix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if creds.Username != "zabbix" || creds.Password != "secret" {
+		t.Fatalf("unexpected credentials: %#v", creds)
+	}
+}
+
 func TestCyberArkURL(t *testing.T) {
 	for _, test := range []struct {
 		name   string
