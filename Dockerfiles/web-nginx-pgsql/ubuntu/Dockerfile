@@ -109,7 +109,8 @@ RUN --mount=type=cache,id=apt-cache-${TARGETARCH},target=/var/cache/apt/,sharing
         /etc/nginx/conf.d/*.conf \
         /var/cache/nginx/ \
         /etc/php/8.3/fpm/pool.d/www.conf \
-        /etc/php/8.3/fpm/php-fpm.conf.dpkg-dist && \
+        /etc/php/8.3/fpm/php-fpm.conf.dpkg-dist \
+        /var/lib/locales/supported.d/local && \
     ln -sf /dev/stdout /var/log/nginx/access.log && \
     ln -sf /dev/stderr /var/log/nginx/error.log && \
     ln -sf "${ZABBIX_CONF_DIR}/web/zabbix.conf.php" "${ZABBIX_WWW_ROOT}/conf/zabbix.conf.php" && \
