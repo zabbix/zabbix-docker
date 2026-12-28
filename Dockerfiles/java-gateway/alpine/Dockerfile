@@ -39,14 +39,8 @@ COPY --from=builder /tmp/zabbix-${ZBX_VERSION}-output/java_gateway/conf/ ${ZABBI
 COPY --from=builder /tmp/zabbix-${ZBX_VERSION}-output/java_gateway/sbom/ /usr/share/doc/zabbix/sbom/
 
 RUN set -eux && \
-    ARCH_SUFFIX="$(apk --print-arch)"; \
-    case "$ARCH_SUFFIX" in \
-        x86) openjdk_packages='openjdk8-jre-base' ;; \
-        armv7) openjdk_packages='openjdk8 openjdk8-jre-base' ;; \
-        *)       openjdk_packages='openjdk21-jre-headless' ;; \
-    esac; \
     INSTALL_PKGS="bash \
-            $openjdk_packages" && \
+            openjdk21-jre-headless" && \
     apk add \
             --no-cache \
             --no-logfile \
