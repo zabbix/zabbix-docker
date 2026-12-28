@@ -57,7 +57,7 @@ func prepareService(env bootstrap.Environment) error {
 		config.Parameter{Name: "BufferSize", Value: env["ZBX_BUFFERSIZE"]},
 
 		config.Parameter{Name: "Plugins.Log.MaxLinesPerSecond", Value: env["ZBX_MAXLINESPERSECOND"]},
-		config.Parameter{Name: "Plugins.EventLog.MaxLinesPerSecond", Value: env["ZBX_EVENTLOGMAXLINESPERSECOND"]},
+		config.Parameter{Name: "Plugins.WindowsEventlog.MaxLinesPerSecond", Value: env["ZBX_EVENTLOGMAXLINESPERSECOND"]},
 		config.Parameter{Name: "PluginTimeout", Value: env["ZBX_PLUGINTIMEOUT"]},
 		config.Parameter{Name: "Timeout", Value: env["ZBX_TIMEOUT"]},
 

@@ -37,8 +37,9 @@ func TestPrepareService(t *testing.T) {
 		"ZABBIX_CONF_DIR": configDir, "ZABBIX_USER_HOME_DIR": homeDir,
 		"ZBX_ENABLESTATUSPORT": "true", "ZBX_STATUSPORT": "12345",
 		"ZBX_ENABLEPERSISTENTBUFFER": "true", "ZBX_PERSISTENTBUFFERPERIOD": "2h",
-		"ZBX_SOURCEIP":       "192.0.2.1",
-		"UNRELATED_VARIABLE": "value",
+		"ZBX_SOURCEIP":                  "192.0.2.1",
+		"ZBX_EVENTLOGMAXLINESPERSECOND": "50",
+		"UNRELATED_VARIABLE":            "value",
 	}
 	if err := prepareService(env); err != nil {
 		t.Fatal(err)
@@ -54,6 +55,7 @@ func TestPrepareService(t *testing.T) {
 		"ServerActive=zabbix-server\n",
 		"LogType=console\n",
 		"SourceIP=192.0.2.1\n",
+		"Plugins.WindowsEventlog.MaxLinesPerSecond=50\n",
 		"EnablePersistentBuffer=1\n",
 		"PersistentBufferFile=" + filepath.Join(homeDir, "buffer", "agent2.db") + "\n",
 		"PersistentBufferPeriod=2h\n",
