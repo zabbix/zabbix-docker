@@ -110,10 +110,6 @@ spec:
   - port: 10051
     targetPort: 10051
     name: zabbix-trapper
-  - port: 162
-    targetPort: 1162
-    protocol: UDP
-    name: snmp-trap
   selector:
     name: zabbix-proxy-sqlite3
   sessionAffinity: None
@@ -131,10 +127,6 @@ spec:
   - port: 10051
     targetPort: 10051
     name: zabbix-trapper
-  - port: 162
-    targetPort: 1162
-    protocol: UDP
-    name: snmp-trap
   selector:
     name: zabbix-proxy-mysql
 ---
