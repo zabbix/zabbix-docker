@@ -1249,7 +1249,9 @@ spec:
           - name: DEBUG_MODE
             value: "false"
           securityContext:
-            capabilities: {}
+            capabilities:
+              add:
+              - SYS_ADMIN
             privileged: false
 ---
 apiVersion: networking.k8s.io/v1
