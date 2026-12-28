@@ -394,6 +394,8 @@ services:
    - /tmp
    - /run/zabbix/secrets_internal
   env_file:
+   - path: ${ENV_VARS_DIRECTORY}/.env_prx
+     required: true
    - path: ${ENV_VARS_DIRECTORY}/.env_db_mysql_proxy
      required: true
    - path: ${ENV_VARS_DIRECTORY}/.env_prx_mysql
