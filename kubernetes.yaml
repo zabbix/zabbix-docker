@@ -1379,7 +1379,7 @@ spec:
             - name: ZBX_REFRESHACTIVECHECKS
               value: ""
             - name: DEBUG_MODE
-              value: "3"
+              value: "false"
             - name: ZBX_TLSCONNECT
               value: ""
             - name: ZBX_TLSACCEPT
