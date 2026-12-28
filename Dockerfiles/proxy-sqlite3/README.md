@@ -118,7 +118,7 @@ The variable is used to specify timeout for processing checks. By default, value
 
 ### `ZBX_JAVAGATEWAY_ENABLE`
 
-The variable enable communication with Zabbix Java Gateway to collect Java related checks. By default, value is `false`.
+The variable enables communication with Zabbix Java Gateway to collect Java-related checks. By default, value is `false`.
 
 ### Other variables
 
