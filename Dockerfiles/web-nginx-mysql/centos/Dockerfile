@@ -65,6 +65,7 @@ RUN --mount=type=tmpfs,target=/var/lib/dnf/ \
             curl-minimal \
             findutils \
             glibc-locale-source \
+            gzip \
             jq \
             shadow-utils \
             tzdata \
