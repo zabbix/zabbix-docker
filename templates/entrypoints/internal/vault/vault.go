@@ -139,16 +139,16 @@ func hashicorpTLSConfig(env bootstrap.Environment) (*tls.Config, error) {
 	value := env["ZBX_VAULT_SSL_VERIFY"]
 	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "", "1", "true", "yes", "on":
-		return vaultTLSConfig(env, false, nil)
+		return vaultTLSConfig(env, false)
 	case "0", "false", "no", "off":
-		return vaultTLSConfig(env, true, nil)
+		return vaultTLSConfig(env, true)
 	default:
 		return nil, fmt.Errorf("invalid ZBX_VAULT_SSL_VERIFY value %q", value)
 	}
 }
 
-func vaultTLSConfig(env bootstrap.Environment, insecure bool, certificates []tls.Certificate) (*tls.Config, error) {
-	config := &tls.Config{InsecureSkipVerify: insecure, Certificates: certificates}
+func vaultTLSConfig(env bootstrap.Environment, insecure bool) (*tls.Config, error) {
+	config := &tls.Config{InsecureSkipVerify: insecure}
 	if insecure || env["ZBX_SSLCALOCATION"] == "" {
 		return config, nil
 	}
@@ -199,25 +199,23 @@ func decodeHashiCorp(data []byte) (Credentials, error) {
 }
 
 func fetchCyberArk(ctx context.Context, env bootstrap.Environment, baseURL, path string) (Credentials, error) {
-	certFile := env["ZBX_VAULTTLSCERTFILE"]
-	if certFile == "" {
-		return Credentials{}, errors.New("if CyberArk is used, a Vault certificate file must be set")
-	}
-
-	keyFile := env.ValueOrDefaultNonEmpty("ZBX_VAULTTLSKEYFILE", certFile)
-	cert, err := tls.LoadX509KeyPair(certFile, keyFile)
+	tlsConfig, err := vaultTLSConfig(env, false)
 	if err != nil {
-		return Credentials{}, fmt.Errorf("load CyberArk client certificate: %w", err)
+		return Credentials{}, err
+	}
+	if certFile := env["ZBX_VAULTTLSCERTFILE"]; certFile != "" {
+		keyFile := env.ValueOrDefaultNonEmpty("ZBX_VAULTTLSKEYFILE", certFile)
+		cert, err := tls.LoadX509KeyPair(certFile, keyFile)
+		if err != nil {
+			return Credentials{}, fmt.Errorf("load CyberArk client certificate: %w", err)
+		}
+		tlsConfig.Certificates = []tls.Certificate{cert}
 	}
 
 	reqURL := cyberArkURL(baseURL, env["ZBX_VAULTPREFIX"], path)
 
 	bootstrap.LogInfo("***** VAULT URL: %s", reqURL)
 
-	tlsConfig, err := vaultTLSConfig(env, false, []tls.Certificate{cert})
-	if err != nil {
-		return Credentials{}, err
-	}
 	client := newVaultClient(tlsConfig)
 
 	data, err := requestWithRetry(ctx, client, http.MethodGet, reqURL, nil, http.Header{
