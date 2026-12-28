@@ -26,7 +26,7 @@ These are the only official Zabbix web interface Docker images. They are based o
     Zabbix web interface 8.0.* (tags: alpine-8.0.*, ubuntu-8.0.*, ol-8.0.*)
     Zabbix web interface 8.2 (tags: alpine-trunk, ubuntu-trunk, ol-trunk)
 
-Images are updated when new releases are published. The image with ``latest`` tag is based on Alpine Linux.
+The image with ``latest`` tag is based on Alpine Linux.
 
 Zabbix web interface available in four editions:
 - Zabbix web-interface based on Apache2 web server with MySQL database support

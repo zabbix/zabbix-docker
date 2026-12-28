@@ -26,7 +26,7 @@ These are the only official Zabbix proxy Docker images. They are based on Alpine
     Zabbix proxy 8.0.* (tags: alpine-8.0.*, ubuntu-8.0.*, ol-8.0.*)
     Zabbix proxy 8.2 (tags: alpine-trunk, ubuntu-trunk, ol-trunk)
 
-Images are updated when new releases are published. The image with ``latest`` tag is based on Alpine Linux.
+The image with ``latest`` tag is based on Alpine Linux.
 
 The image uses SQLite3 database to store collected data before sending it to Zabbix server.
 

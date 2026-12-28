@@ -26,8 +26,6 @@ These are the only official Zabbix snmptraps Docker images. They are based on Al
     Zabbix snmptraps 8.0.* (tags: alpine-8.0.*, ubuntu-8.0.*, ol-8.0.*)
     Zabbix snmptraps 8.2 (tags: alpine-trunk, ubuntu-trunk, ol-trunk)
 
-Images are updated when new releases are published.
-
 # How to use this image
 
 ## Start `zabbix-snmptraps`

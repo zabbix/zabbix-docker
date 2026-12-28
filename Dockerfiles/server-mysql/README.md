@@ -28,7 +28,7 @@ These are the only official Zabbix server Docker images. They are based on Alpin
     Zabbix server 8.0.* (tags: alpine-8.0.*, ubuntu-8.0.*, ol-8.0.*)
     Zabbix server 8.2 (tags: alpine-trunk, ubuntu-trunk, ol-trunk)
 
-Images are updated when new releases are published. The image with ``latest`` tag is based on Alpine Linux.
+The image with ``latest`` tag is based on Alpine Linux.
 
 The image uses MySQL database. It uses the next procedure to start:
 - Checking database availability
