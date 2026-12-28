@@ -38,7 +38,7 @@ resolve_vault_db_credentials() {
         sleep "${wait_timeout}"
     done
 
-    errors="$(jq -r '.errors // empty' <<< "$vaultdata")"
+    errors="$(jq -r '.errors // [] | join(", ")' <<< "$vaultdata")"
     if [ -n "${errors}" ]; then
         error "Error getting secrets from vault: ${errors}"
     fi
