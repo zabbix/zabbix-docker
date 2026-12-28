@@ -34,6 +34,7 @@ REMOTE_ZBX_TAG ?= $(OS)-$(ZBX_VERSION)-latest
 # Local defaults (what bake builds)
 LOCAL_IMAGE_PREFIX ?=
 LOCAL_ZBX_TAG ?= $(OS)-$(ZBX_VERSION)-local
+ZBX_IMAGE_PREFIX ?= zabbix-
 
 # Optional multi-arch platforms: "linux/amd64,linux/arm64"
 PLATFORMS ?=
@@ -83,7 +84,7 @@ BAKE_RUNTIME_SQLITE3         := runtime-sqlite3
 
 # Export for sub-make / shells
 export OS DB MAJOR_VERSION ZBX_VERSION GIT_BRANCH OS_BASE_IMAGE PLATFORMS
-export LOCAL_IMAGE_PREFIX LOCAL_ZBX_TAG REMOTE_IMAGE_PREFIX REMOTE_ZBX_TAG
+export LOCAL_IMAGE_PREFIX LOCAL_ZBX_TAG REMOTE_IMAGE_PREFIX REMOTE_ZBX_TAG ZBX_IMAGE_PREFIX
 export COMPOSE_PROFILES CONTAINER
 
 # Pick compose file based on DB
@@ -174,6 +175,7 @@ help:
 	@echo "Compose:"
 	@echo "  make up                          # auto-detect Docker/Podman, then pull+up using REMOTE_* images"
 	@echo "  make up-local                    # build (minimal) then up using LOCAL_* images"
+	@echo "  make pull                        # pull images using REMOTE_* names and tags"
 	@echo ""
 	@echo "Common overrides:"
 	@echo "  make up CONTAINER=podman           # use Podman instead of Docker"
@@ -260,8 +262,13 @@ runtime-minimal: check-rhel-host
 runtime: runtime-minimal
 
 # Convenience: full build
-build: base builders runtime-minimal
-build-all: base builders runtime-all
+build: base
+	@$(MAKE) --no-print-directory builders
+	@$(MAKE) --no-print-directory runtime-minimal
+
+build-all: base
+	@$(MAKE) --no-print-directory builders
+	@$(MAKE) --no-print-directory runtime-all
 
 # Build a single bake target by name (not group)
 bake-target: check-rhel-host
@@ -284,6 +291,7 @@ up-local:
 
 # ---- Compose command sets ----
 COMPOSE_CMDS := pull down ps logs config restart start stop
+LOCAL_COMPOSE_CMDS := $(addprefix l-,$(filter-out pull,$(COMPOSE_CMDS)))
 
 define compose_remote
     @$(call compose_env,$(REMOTE_ZBX_TAG),$(REMOTE_IMAGE_PREFIX)) $(1)
@@ -293,21 +301,21 @@ define compose_local
     @$(call compose_env,$(LOCAL_ZBX_TAG),$(LOCAL_IMAGE_PREFIX)) $(1)
 endef
 
-.PHONY: $(COMPOSE_CMDS) l-$(COMPOSE_CMDS)
+.PHONY: $(COMPOSE_CMDS) $(LOCAL_COMPOSE_CMDS)
 
 $(COMPOSE_CMDS):
 	$(call compose_remote,$@ $(ARGS))
 
-l-%:
+$(LOCAL_COMPOSE_CMDS): l-%:
 	$(call compose_local,$* $(ARGS))
 
 # ---- Cleanup ----
 clean:
 	@echo "==> Removing local images for OS=$(OS) tag=$(LOCAL_ZBX_TAG) (best-effort)"
 	@$(IMAGE) rm -f \
-	  "$(LOCAL_IMAGE_PREFIX)build-base:$(LOCAL_ZBX_TAG)" \
-	  "$(LOCAL_IMAGE_PREFIX)build-common:$(LOCAL_ZBX_TAG)" \
-	  "$(LOCAL_IMAGE_PREFIX)build-mysql:$(LOCAL_ZBX_TAG)" \
-	  "$(LOCAL_IMAGE_PREFIX)build-pgsql:$(LOCAL_ZBX_TAG)" \
-	  "$(LOCAL_IMAGE_PREFIX)build-sqlite3:$(LOCAL_ZBX_TAG)" \
+	  "$(LOCAL_IMAGE_PREFIX)$(ZBX_IMAGE_PREFIX)build-base:$(LOCAL_ZBX_TAG)" \
+	  "$(LOCAL_IMAGE_PREFIX)$(ZBX_IMAGE_PREFIX)build-common:$(LOCAL_ZBX_TAG)" \
+	  "$(LOCAL_IMAGE_PREFIX)$(ZBX_IMAGE_PREFIX)build-mysql:$(LOCAL_ZBX_TAG)" \
+	  "$(LOCAL_IMAGE_PREFIX)$(ZBX_IMAGE_PREFIX)build-pgsql:$(LOCAL_ZBX_TAG)" \
+	  "$(LOCAL_IMAGE_PREFIX)$(ZBX_IMAGE_PREFIX)build-sqlite3:$(LOCAL_ZBX_TAG)" \
 	  2>/dev/null || true
