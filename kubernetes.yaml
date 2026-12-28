@@ -209,12 +209,7 @@ spec:
           secretName: zabbix-mysql-client-tls-certs
        - name: mysql-credentials
          secret:
-          secretName: db-secret
-          items:
-          - key: db-zbx-user
-            path: MYSQL_USER
-          - key: db-zbx-pass
-            path: MYSQL_PASSWORD
+          secretName: mysql-credentials
       containers:
         - name: zabbix-web
           image: zabbix/zabbix-web-nginx-mysql:alpine-6.0-latest
@@ -344,18 +339,10 @@ spec:
           secretName: zabbix-mysql-server-tls-certs
        - name: mysql-credentials
          secret:
-          secretName: db-secret
-          items:
-          - key: db-zbx-user
-            path: MYSQL_USER
-          - key: db-zbx-pass
-            path: MYSQL_PASSWORD
+          secretName: mysql-credentials
        - name: mysql-admin-credentials
          secret:
-          secretName: db-secret
-          items:
-          - key: db-root-pass
-            path: MYSQL_ROOT_PASSWORD
+          secretName: mysql-admin-credentials
       containers:
         - name: zabbix-db
           image: mysql:8.4-oracle
@@ -479,18 +466,10 @@ spec:
            secretName: zabbix-mysql-client-tls-certs
        - name: mysql-credentials
          secret:
-           secretName: db-secret
-           items:
-           - key: db-zbx-user
-             path: MYSQL_USER
-           - key: db-zbx-pass
-             path: MYSQL_PASSWORD
+           secretName: mysql-credentials
        - name: mysql-admin-credentials
          secret:
-           secretName: db-secret
-           items:
-           - key: db-root-pass
-             path: MYSQL_ROOT_PASSWORD
+           secretName: mysql-admin-credentials
       initContainers:
         - name: zabbix-server-db-init
           image: zabbix/zabbix-server-mysql:alpine-6.0-latest
@@ -940,18 +919,10 @@ spec:
            secretName: zabbix-mysql-client-tls-certs
        - name: mysql-credentials
          secret:
-           secretName: db-secret
-           items:
-           - key: db-zbx-user
-             path: MYSQL_USER
-           - key: db-zbx-pass
-             path: MYSQL_PASSWORD
+           secretName: mysql-credentials
        - name: mysql-admin-credentials
          secret:
-           secretName: db-secret
-           items:
-           - key: db-root-pass
-             path: MYSQL_ROOT_PASSWORD
+           secretName: mysql-admin-credentials
       initContainers:
         - name: zabbix-proxy-mysql-db-init
           image: zabbix/zabbix-proxy-mysql:alpine-6.0-latest
@@ -1510,12 +1481,19 @@ items:
     kind: Secret
     type: Opaque
     metadata:
-     name: db-secret
+     name: mysql-credentials
      namespace: zabbix
-    data:
-     db-root-pass: "c29tZV90ZXN0X3Bhc3M="
-     db-zbx-user: "emFiYml4"
-     db-zbx-pass: "emJ4X3Bhc3N3b3Jk"
+    stringData:
+     MYSQL_USER: "zabbix"
+     MYSQL_PASSWORD: "zbx_password"
+  - apiVersion: v1
+    kind: Secret
+    type: Opaque
+    metadata:
+     name: mysql-admin-credentials
+     namespace: zabbix
+    stringData:
+     MYSQL_ROOT_PASSWORD: "some_test_pass"
 ---
 apiVersion: v1
 data:
