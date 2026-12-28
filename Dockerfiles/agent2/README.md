@@ -138,7 +138,8 @@ Additionally the image allows to specify many other environment variables listed
 ```
 ZBX_ENABLEPERSISTENTBUFFER=false # Available since 5.0.0
 ZBX_PERSISTENTBUFFERPERIOD=1h # Available since 5.0.0
-ZBX_ENABLESTATUSPORT=
+ZBX_PERSISTENTBUFFERFILE= # Windows only
+ZBX_ENABLESTATUSPORT=false
 ZBX_SOURCEIP=
 ZBX_LOGREMOTECOMMANDS=0
 ZBX_FORCEACTIVECHECKSONSTART=0 # Available since 6.0.2
