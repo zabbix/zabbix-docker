@@ -825,7 +825,7 @@ jobs:
 
       - name: Create and push multiarch manifest
         id: manifest
-        uses: int128/docker-manifest-create-action@3017ee3111145ac278bd27bf53b934f73def55af # v2.31.0
+        uses: int128/docker-manifest-create-action@4bd2c64f8c6eebf742e4b7291987741e1e9aff9a # v2.32.0
         env:
           DOCKER_CONFIG: ${{ runner.temp }}/docker-config
         with:
